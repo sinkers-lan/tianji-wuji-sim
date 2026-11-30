@@ -11,6 +11,8 @@ SCENE = Path(__file__).resolve().with_name("workspace_pi05_pick_place.usda")
 PROMPT = "用右手抓起红色苹果并放到绿色盘子上"
 CONTROL_HZ = 30
 HORIZON = 50
+ARM_MODES = ("joint_impedance", "position")
+ARM_MODE_LABELS = ("Joint impedance", "Position (measured tracking)")
 JOINTS = (
     *(f"Joint{i}_R" for i in range(1, 8)),
     "r_thumb_cmc_flex",
@@ -48,6 +50,7 @@ def parse_args():
     parser.add_argument("--port", type=int, default=8000, help="Local PI05 WebSocket port")
     parser.add_argument("--steps", type=int, default=0, help="Number of 30 Hz action ticks to apply")
     parser.add_argument("--replan-steps", type=int, default=20, help="RTC observation interval in control ticks")
+    parser.add_argument("--arm-mode", choices=ARM_MODES, default=ARM_MODES[0], help="Right-arm drive profile")
     parser.add_argument("--timeout", type=float, default=180, help="Inference timeout in seconds")
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--gui", action="store_true", help="Watch and rerun the rollout in one Isaac Sim window")
@@ -191,6 +194,12 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     max_step = np.array([np.deg2rad(.25)] * 7 + [.015] * 20, dtype=np.float32)
     max_step[9] = .005  # F1J3 uses the smaller increment from the real deployment.
     initial = robot.get_dof_positions()[0].copy()
+    position_tracker = None
+    if args.arm_mode == "position":
+        from pi05_position import PositionTracker
+
+        position_tracker = PositionTracker(initial[controlled[:7]], hz=CONTROL_HZ)
+    print(f"PI05_SIM_ARM_MODE {args.arm_mode}", flush=True)
     packer = msgpack_numpy.Packer()
     policy_directions = np.asarray(POLICY_JOINT_DIRECTIONS, dtype=np.float32)
 
@@ -259,6 +268,8 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
                 clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
                 applied = np.clip(bounded, applied - max_step, applied + max_step)
                 targets[0, controlled] = applied
+                if position_tracker is not None:
+                    targets[0, controlled[:7]] = position_tracker.apply(applied[:7])
                 robot.set_dof_position_targets(targets, actors)
                 step()
         finally:
@@ -297,26 +308,31 @@ def run_viewer(app, args):
         nonlocal pending
         pending = True
 
-    window = ui.Window("PI05 Runner", width=265, height=100, dockPreference=ui.DockPreference.LEFT_BOTTOM)
+    window = ui.Window("PI05 Runner", width=265, height=125, dockPreference=ui.DockPreference.LEFT_BOTTOM)
     with window.frame:
         with ui.VStack(spacing=6):
             status = ui.Label("Ready to run", height=22)
+            mode = ui.ComboBox(ARM_MODES.index(args.arm_mode), *ARM_MODE_LABELS, height=24)
             button = ui.Button("Run again", clicked_fn=request_run, height=30)
 
     while app.is_running():
         if pending:
             pending = False
             button.enabled = False
+            mode.enabled = False
+            selected = mode.model.get_item_value_model().as_int
+            run_args = argparse.Namespace(**{**vars(args), "arm_mode": ARM_MODES[selected]})
             status.text = "Running from the initial scene..."
             app.update()
             try:
-                run_policy(app, args)
+                run_policy(app, run_args)
                 status.text = "Finished. Run again to reset."
             except Exception as error:
                 traceback.print_exc()
                 status.text = "Run stopped. See the terminal log."
                 print(f"PI05_SIM_RUN_STOPPED {error}", flush=True)
             finally:
+                mode.enabled = True
                 button.enabled = True
         app.update()
 
