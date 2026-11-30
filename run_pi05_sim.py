@@ -68,9 +68,22 @@ def run(app, socket, args):
     # The known repository scene embeds the existing gravity compensation graph.
     carb.settings.get_settings().set_bool("/app/omni.graph.scriptnode/opt_in", True)
     context = omni.usd.get_context()
+    stage = context.get_stage()
+    view_path = view_camera = None
+    if args.gui:
+        from omni.kit.viewport.utility import get_active_viewport
+        from pxr import Gf
+
+        viewport = get_active_viewport()
+        if viewport is not None and stage is not None and stage.GetRootLayer().realPath == str(SCENE):
+            current_camera = UsdGeom.Camera(stage.GetPrimAtPath(viewport.camera_path))
+            if current_camera:
+                view_path = current_camera.GetPath()
+                view_camera = current_camera.GetCamera(Usd.TimeCode.Default())
+
     timeline = omni.timeline.get_timeline_interface()
     timeline.stop()
-    if context.get_stage() is not None:
+    if stage is not None:
         if rep.orchestrator.get_status() != rep.orchestrator.Status.STOPPED:
             rep.orchestrator.stop()
             rep.orchestrator.wait_until_complete()
@@ -100,14 +113,18 @@ def run(app, socket, args):
                 annotators[key] = annotator
 
             if args.gui:
-                from omni.kit.viewport.utility import get_active_viewport
-                from pxr import Gf
-
-                camera = UsdGeom.Camera.Define(stage, "/Pi05ThirdPerson")
-                pose = Gf.Matrix4d().SetLookAt(
-                    Gf.Vec3d(2.65, -3, 2.3), Gf.Vec3d(0, .55, .8), Gf.Vec3d(0, 0, 1)
-                ).GetInverse()
-                camera.AddTransformOp().Set(pose)
+                # Keep a scene camera attached to its original mount. Restore
+                # the free camera's world pose and optics in the new session.
+                camera = UsdGeom.Camera(stage.GetPrimAtPath(view_path)) if view_path else None
+                if not camera or not view_path.HasPrefix("/Workspace"):
+                    camera = UsdGeom.Camera.Define(stage, "/Pi05ThirdPerson")
+                    if view_camera is not None:
+                        camera.SetFromCamera(view_camera, Usd.TimeCode.Default())
+                    else:
+                        pose = Gf.Matrix4d().SetLookAt(
+                            Gf.Vec3d(2.65, -3, 2.3), Gf.Vec3d(0, .55, .8), Gf.Vec3d(0, 0, 1)
+                        ).GetInverse()
+                        camera.AddTransformOp().Set(pose)
                 get_active_viewport().camera_path = camera.GetPath()
 
         cameras.callback(timeline.pause)

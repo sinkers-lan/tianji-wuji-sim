@@ -2,7 +2,7 @@
 
 在 Isaac Sim 6.0 中使用 **File → Open** 打开同目录的 `workspace_pi05.usda`。如果出现 **ScriptNode Warning**，在当前会话授权后点 **Play**。内嵌 Action Graph 会启用重力补偿和阻尼，无需运行独立控制脚本。
 
-场景包含天机双臂、舞肌双手、相机、桌面和三面围挡。右臂初始角度取自 53 段原始 LeRobot 录制首帧的逐关节中位数，左臂按机器人左右对称面镜像。手指采用模型的初始姿态。
+场景包含天机双臂、舞肌双手、相机、桌面和三面围挡。双臂初始角度恢复为 `af9407e` 记录的左右臂实机读数。手指采用模型的初始姿态。
 
 ## 场景文件
 
@@ -25,9 +25,9 @@
 
 打开相机场景后，从视口的 **Perspective** 菜单选择头部或腕部相机。头部相机固定在机架上，双腕相机随各自的末端连杆运动。光心和朝向来自安装关系，焦距、主点和畸变参数来自 [ROS 驱动的 CameraInfo](camera_rgb_driver_info.json)。
 
-右手和右腕相机组件绕右腕 TCP 的 Z 轴转回了 90°，安装位置与左侧近似镜像。
+右腕相机、相机支架及右手安装方向采用 `af9407e` 的安装关系，即右腕组件绕 TCP 转回 90° 之前的版本。
 
-下图取自 2.2 抓放场景播放后的初始姿态。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+下图取自上一版采用镜像腕部安装的 2.2 场景。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 
@@ -59,7 +59,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 默认只执行一次推理并检查动作形状。把最后一行改成 `"$ISAAC_SIM_ROOT/python.sh" run_pi05_sim.py --gui --steps 150` 可从第三视角观看 5 秒仿真动作。默认每执行 20 帧重新取图和推理，等待期间仿真时间停止推进，结束后窗口停在最后一帧。该入口使用逐批推理，实机程序的 RTC 动作拼接未接入。
 
-在窗口里的 **PI05 Runner** 面板点击 **Run again**，会重新读取场景文件，将机器人和物品恢复到初始状态，再在同一个 Isaac Sim 窗口执行一轮。连续试验期间请保留 PI05 推理服务。
+在窗口里的 **PI05 Runner** 面板点击 **Run again**，会将机器人和物品恢复到初始状态，并在同一个 Isaac Sim 窗口、沿用当前观察视角再执行一轮。连续试验期间请保留 PI05 推理服务。
 
 ### 抓放物品
 

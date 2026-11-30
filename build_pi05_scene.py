@@ -12,8 +12,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 STIFFNESS = [2, 2, 2, 1.6, 1, 1, 1]  # N m / degree
 DAMPING_RATIOS = [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
 PAYLOADS = {"L": (0.783, (13.574, 4.605, 99.013)),
-            # Right tool assembly was rotated +90 degrees around the TCP Z axis.
-            "R": (0.987, (-6.692, 17.320, 66.900))}
+            "R": (0.987, (17.320, 6.692, 66.900))}
 
 
 def parallel_axis(mass, offset):
