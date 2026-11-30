@@ -57,7 +57,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
   "$ISAAC_SIM_ROOT/python.sh" run_pi05_sim.py
 ```
 
-默认只执行一次推理并检查动作形状。把最后一行改成 `"$ISAAC_SIM_ROOT/python.sh" run_pi05_sim.py --gui --steps 150` 可从第三视角观看 5 秒仿真动作。默认每执行 20 帧重新取图和推理，等待期间仿真时间停止推进，结束后窗口停在最后一帧。该入口使用逐批推理，实机程序的 RTC 动作拼接未接入。
+默认只执行一次推理并检查动作形状。把最后一行改成 `"$ISAAC_SIM_ROOT/python.sh" run_pi05_sim.py --gui --steps 150` 可从第三视角观看 5 秒仿真动作。使用支持 RTC 的 PI05 服务时，默认每 20 个控制步取一次新观测，后台推理期间继续执行已有动作，再按观测时刻对齐并衔接新动作。如果已有动作执行完而新结果还没到，仿真会等到回复。结束后窗口停在最后一帧。
 
 在窗口里的 **PI05 Runner** 面板点击 **Run again**，会将机器人和物品恢复到初始状态，并在同一个 Isaac Sim 窗口、沿用当前观察视角再执行一轮。连续试验期间请保留 PI05 推理服务。
 

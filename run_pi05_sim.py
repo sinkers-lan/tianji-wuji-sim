@@ -2,6 +2,7 @@
 
 import argparse
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from time import perf_counter
@@ -46,13 +47,13 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000, help="Local PI05 WebSocket port")
     parser.add_argument("--steps", type=int, default=0, help="Number of 30 Hz action ticks to apply")
-    parser.add_argument("--replan-steps", type=int, default=20, help="Ticks between observations")
+    parser.add_argument("--replan-steps", type=int, default=20, help="RTC observation interval in control ticks")
     parser.add_argument("--timeout", type=float, default=180, help="Inference timeout in seconds")
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--gui", action="store_true", help="Watch and rerun the rollout in one Isaac Sim window")
     args = parser.parse_args()
-    if args.steps < 0 or not 1 <= args.replan_steps <= HORIZON:
-        parser.error("--steps must be nonnegative and --replan-steps must be between 1 and 50")
+    if args.steps < 0 or not 1 <= args.replan_steps < HORIZON:
+        parser.error("--steps must be nonnegative and --replan-steps must be between 1 and 49")
     if not 1 <= args.port <= 65535 or not 0 < args.timeout < float("inf"):
         parser.error("--port and --timeout must specify a valid port and a positive finite timeout")
     return args
@@ -140,6 +141,7 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     import omni.physics.tensors as tensors
     import omni.replicator.core as rep
     from openpi_client import msgpack_numpy
+    from pi05_rtc import handoff, rtc_observation
 
     rep.orchestrator.set_capture_on_play(False)
 
@@ -192,7 +194,7 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     packer = msgpack_numpy.Packer()
     policy_directions = np.asarray(POLICY_JOINT_DIRECTIONS, dtype=np.float32)
 
-    def infer():
+    def observation():
         obs = frames()
         if obs is None:
             raise RuntimeError("A policy camera stopped producing frames")
@@ -200,6 +202,9 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
         if not np.isfinite(state).all():
             raise RuntimeError("Nonfinite simulated joint feedback")
         obs.update({"observation/state": state, "prompt": args.prompt})
+        return obs
+
+    def infer(obs):
         start = perf_counter()
         socket.send(packer.pack(obs))
         reply = socket.recv(timeout=args.timeout)
@@ -208,34 +213,65 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
         actions = np.asarray(msgpack_numpy.unpackb(reply)["actions"], dtype=np.float32)
         if actions.shape != (HORIZON, len(JOINTS)) or not np.isfinite(actions).all():
             raise RuntimeError(f"Invalid policy action chunk: {actions.shape}")
-        print(f"PI05_SIM_INFERENCE state={state.shape} actions={actions.shape} "
+        print(f"PI05_SIM_INFERENCE actions={actions.shape} rtc={'rtc' in obs} "
               f"latency_s={perf_counter() - start:.3f}", flush=True)
-        return actions * policy_directions
+        return actions
 
-    actions = infer()
-    completed = 0
+    first_obs = observation()
+    actions = infer(first_obs)
+    delay_ticks = 5
+    if args.steps > args.replan_steps:
+        # The JAX RTC sampler can take much longer on its first call.
+        infer(rtc_observation(first_obs, actions, 0, delay_ticks))
+
+    anchor = 0
+    request_tick = None
+    pending = None
     clipped = 0
+    handoffs = 0
+    waits = 0
     roll_start = timeline.get_current_time()
-    for tick in range(args.steps):
-        chunk_index = tick % args.replan_steps
-        if tick and chunk_index == 0:
-            actions = infer()
-        raw = actions[chunk_index]
-        bounded = np.clip(raw, lower, upper)
-        clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
-        applied = np.clip(bounded, applied - max_step, applied + max_step)
-        targets[0, controlled] = applied
-        robot.set_dof_position_targets(targets, actors)
-        step()
-        completed += 1
+    with ThreadPoolExecutor(max_workers=1) as planner:
+        try:
+            for tick in range(args.steps):
+                age = tick - anchor
+                if pending is not None and (pending.done() or age == HORIZON):
+                    if not pending.done():
+                        # With no remaining targets, hold simulation time until
+                        # the reply arrives. Never replay stale actions.
+                        waits += 1
+                    arrival = tick - request_tick
+                    actions = handoff(actions, pending.result(), request_tick - anchor, arrival)
+                    anchor = request_tick
+                    pending = None
+                    age = arrival
+                    delay_ticks = max(1, arrival)
+                    handoffs += 1
+                    print(f"PI05_SIM_RTC_HANDOFF tick={tick} overlap_ticks={arrival}", flush=True)
+                if pending is None and age >= args.replan_steps and args.steps - tick > 1:
+                    delay = min(delay_ticks, HORIZON - age - 1)
+                    obs = rtc_observation(observation(), actions, age, delay)
+                    pending = planner.submit(infer, obs)
+                    request_tick = tick
+
+                raw = actions[age] * policy_directions
+                bounded = np.clip(raw, lower, upper)
+                clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
+                applied = np.clip(bounded, applied - max_step, applied + max_step)
+                targets[0, controlled] = applied
+                robot.set_dof_position_targets(targets, actors)
+                step()
+        finally:
+            if pending is not None and not pending.done():
+                socket.close()
 
     delta = np.abs(robot.get_dof_positions()[0] - initial)
     elapsed = timeline.get_current_time() - roll_start
-    print(f"PI05_SIM_DONE ticks={completed} sim_time_s={elapsed:.4f} "
+    print(f"PI05_SIM_DONE ticks={args.steps} sim_time_s={elapsed:.4f} "
           f"right_arm_delta_deg={np.rad2deg(delta[controlled[:7]].max()):.4f} "
           f"right_hand_delta_deg={np.rad2deg(delta[controlled[7:]].max()):.4f} "
           f"left_delta_deg={np.rad2deg(delta[held].max()):.4f} "
-          f"joint_limit_clips={clipped}", flush=True)
+          f"joint_limit_clips={clipped} rtc_handoffs={handoffs} rtc_waits={waits}", flush=True)
 
 
 def run_policy(app, args):
@@ -243,7 +279,7 @@ def run_policy(app, args):
     from openpi_client import msgpack_numpy
 
     with websockets.sync.client.connect(
-        f"ws://127.0.0.1:{args.port}", open_timeout=5, compression=None, max_size=None
+        f"ws://127.0.0.1:{args.port}", open_timeout=5, close_timeout=1, compression=None, max_size=None
     ) as socket:
         metadata = msgpack_numpy.unpackb(socket.recv(timeout=5))
         if metadata.get("action_horizon") != HORIZON:
