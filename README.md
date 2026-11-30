@@ -26,7 +26,7 @@
 
 右手和右腕相机组件绕右腕 TCP 的 Z 轴转回了 90°，安装位置与左侧近似镜像。
 
-下图为双臂初始姿态下的仿真画面。头部原图为 1280×720，双腕原图均为 848×480。[头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+下图取自 `ebddda7` 的抓放场景初始姿态。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 
@@ -73,5 +73,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 ### 拇指软垫
 
 抓放场景加载 [`workspace_wuji_thumb_pads.usda`](workspace_wuji_thumb_pads.usda)。该图层把官方一代软垫版的左右拇指软垫固定到现有手模型的拇指第二节，保留源资产的三角网格、质量（每侧约 8.55 g）、惯量和碰撞过滤关系。来源为 [舞肌官方一代软垫 USD](https://github.com/wuji-technology/wuji-description/tree/4feaeb69bac8e06325b090abfbb3d784a5a9194a/hand/body-with-soft/usd)，网格和同目录的授权文件位于 `official_wuji/`。
+
+![右手拇指第二节的官方软垫，红框标出安装位置](camera_preview/thumb_pad_detail.jpg)
 
 软垫碰撞网格使用 PhysX 柔顺接触。当前试验参数为静摩擦 1.0、动摩擦 0.8、接触刚度 2000 N/m、接触阻尼 15 N·s/m，均为仿真估值。刚度按 1 N 作用力对应约 0.5 mm 的压缩量取初值。柔顺性由接触求解器近似，软垫网格保持固定形状。
