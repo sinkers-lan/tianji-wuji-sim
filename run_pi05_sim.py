@@ -12,9 +12,30 @@ CONTROL_HZ = 30
 HORIZON = 50
 JOINTS = (
     *(f"Joint{i}_R" for i in range(1, 8)),
-    *(f"right_finger{finger}_joint{joint}"
-      for finger in range(1, 6) for joint in range(1, 5)),
+    "r_thumb_cmc_flex",
+    "r_thumb_cmc_abd",
+    "r_thumb_mcp",
+    "r_thumb_ip",
+    "r_index_finger_mcp_flex",
+    "r_index_finger_mcp_abd",
+    "r_index_finger_pip",
+    "r_index_finger_dip",
+    "r_middle_finger_mcp_flex",
+    "r_middle_finger_mcp_abd",
+    "r_middle_finger_pip",
+    "r_middle_finger_dip",
+    "r_ring_finger_mcp_flex",
+    "r_ring_finger_mcp_abd",
+    "r_ring_finger_pip",
+    "r_ring_finger_dip",
+    "r_pinky_mcp_flex",
+    "r_pinky_mcp_abd",
+    "r_pinky_pip",
+    "r_pinky_dip",
 )
+# This checkpoint uses first-generation Wuji joint coordinates. The four
+# MCP abduction axes reverse sign in the second-generation hand frame.
+POLICY_JOINT_DIRECTIONS = (1,) * 11 + (1, -1, 1, 1) * 4
 CAMERAS = (
     ("observation/image", "/Workspace/Environment/HeadRGB", (720, 1280)),
     ("observation/right_wrist_image", "/Workspace/Robot/Link7_R/WristRGB", (480, 848)),
@@ -152,12 +173,13 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     max_step[9] = .005  # F1J3 uses the smaller increment from the real deployment.
     initial = robot.get_dof_positions()[0].copy()
     packer = msgpack_numpy.Packer()
+    policy_directions = np.asarray(POLICY_JOINT_DIRECTIONS, dtype=np.float32)
 
     def infer():
         obs = frames()
         if obs is None:
             raise RuntimeError("A policy camera stopped producing frames")
-        state = robot.get_dof_positions()[0, controlled].astype(np.float32)
+        state = robot.get_dof_positions()[0, controlled].astype(np.float32) * policy_directions
         if not np.isfinite(state).all():
             raise RuntimeError("Nonfinite simulated joint feedback")
         obs.update({"observation/state": state, "prompt": args.prompt})
@@ -171,7 +193,7 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
             raise RuntimeError(f"Invalid policy action chunk: {actions.shape}")
         print(f"PI05_SIM_INFERENCE state={state.shape} actions={actions.shape} "
               f"latency_s={perf_counter() - start:.3f}", flush=True)
-        return actions
+        return actions * policy_directions
 
     actions = infer()
     completed = 0

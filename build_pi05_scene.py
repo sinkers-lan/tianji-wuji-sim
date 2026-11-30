@@ -98,7 +98,7 @@ def main():
 def build_autoplay_scene():
     stage = Usd.Stage.CreateNew(str(ROOT / "workspace_pi05.usda"))
     layer = stage.GetRootLayer()
-    layer.subLayerPaths = ["workspace_pi05_impedance.usda"]
+    layer.subLayerPaths = ["workspace_wuji_hand_2_2.usda", "workspace_pi05_impedance.usda"]
     stage.SetDefaultPrim(stage.GetPrimAtPath("/Workspace"))
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1)

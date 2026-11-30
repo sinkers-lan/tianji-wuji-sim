@@ -6,19 +6,20 @@
 
 ## 场景文件
 
-下表列出 7 个主场景图层。查看苹果抓放场景时打开 [`workspace_pi05_pick_place.usda`](workspace_pi05_pick_place.usda)，查看三路相机时也可打开 [`workspace_pi05_cameras.usda`](workspace_pi05_cameras.usda)。主场景入口会自动载入表格中位于其下方的图层。
+下表列出主要场景和装配图层。查看苹果抓放场景时打开 [`workspace_pi05_pick_place.usda`](workspace_pi05_pick_place.usda)，查看三路相机时也可打开 [`workspace_pi05_cameras.usda`](workspace_pi05_cameras.usda)。主场景入口会自动载入表格中位于其下方的图层。
 
 | 文件 | 用途 |
 | --- | --- |
-| [`workspace_pi05_pick_place.usda`](workspace_pi05_pick_place.usda) | 在带相机的场景中加入红苹果、绿盘和起抓垫块。 |
+| [`workspace_pi05_pick_place.usda`](workspace_pi05_pick_place.usda) | 加载 Wuji Hand 2.2 左右手、相机及苹果抓放场景。 |
 | [`workspace_pi05_cameras.usda`](workspace_pi05_cameras.usda) | 加载完整仿真并附加头部、左腕和右腕的 RGB 相机。 |
 | [`workspace_pi05.usda`](workspace_pi05.usda) | 场景入口。内嵌 Action Graph，播放时启用重力补偿和阻尼。 |
+| [`workspace_wuji_hand_2_2.usda`](workspace_wuji_hand_2_2.usda) | 将官方 2.2 左右手装到双腕，并设置手指驱动与接触材质。 |
 | [`workspace_pi05_impedance.usda`](workspace_pi05_impedance.usda) | 定义 PI05 对应的关节刚度与末端负载质量和质心。 |
 | [`workspace_measured_arms.usda`](workspace_measured_arms.usda) | 保存录制推导出的双臂初始关节角、驱动目标和对应的连杆姿态。 |
 | [`workspace_factory_robot.usda`](workspace_factory_robot.usda) | 装配舞肌双手，定义机械臂的质量、惯量、关节限位和碰撞形状。 |
 | [`workspace_appearance.usda`](workspace_appearance.usda) | 定义场景材质，并载入机器人、桌面和围挡的基础场景。 |
 
-基础场景保存在 [`robot_workspace_wall_aligned_full_column.usdc`](robot_workspace_wall_aligned_full_column.usdc)。双手装配引用 `official_wuji/` 里的模型。移动或复制场景时请保留整个目录结构，图层和模型通过相对路径引用。
+基础场景保存在 [`robot_workspace_wall_aligned_full_column.usdc`](robot_workspace_wall_aligned_full_column.usdc)。2.2 双手装配引用 `official_wuji_2_2/` 里的模型。移动或复制场景时请保留整个目录结构，图层和模型通过相对路径引用。
 
 ## RGB 相机预览
 
@@ -26,7 +27,7 @@
 
 右手和右腕相机组件绕右腕 TCP 的 Z 轴转回了 90°，安装位置与左侧近似镜像。
 
-下图取自 `ebddda7` 的抓放场景初始姿态。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+下图取自 2.2 抓放场景播放后的初始姿态。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 
@@ -36,7 +37,7 @@
 
 右臂使用 PI05 部署的刚度、阻尼比例和末端质量与质心。左臂使用同样的阻抗比例及左臂自己的负载配置。阻尼根据初始姿态下的各关节惯量近似计算，末端惯量采用等效质量近似。场景仅执行仿真控制，不连接实机或运行策略推理。
 
-`build_pi05_scene.py` 使用当前装配与初始位图层生成两个 PI05 USD 图层，并将 `pi05_graph_controller.py` 的源码嵌入场景入口。舞肌手模型来自 [Wuji Technology](https://github.com/wuji-technology/wuji-description/tree/4feaeb69bac8e06325b090abfbb3d784a5a9194a)，授权文件位于 `official_wuji/LICENSE`。
+`build_pi05_scene.py` 使用当前装配与初始位图层生成两个 PI05 USD 图层，并将 `pi05_graph_controller.py` 的源码嵌入场景入口。基础装配层引用的第一代舞肌手模型来自 [Wuji Technology](https://github.com/wuji-technology/wuji-description/tree/4feaeb69bac8e06325b090abfbb3d784a5a9194a)，授权文件位于 `official_wuji/LICENSE`。
 
 ## 在仿真中运行 PI05
 
@@ -70,10 +71,14 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 | 绿盘 | 外径 25.6 cm，盘沿高 1.2 cm | 固定，保留凹形内面和盘沿碰撞 |
 | 黑色垫块 | 宽 13.7 cm，深 19.2 cm，高 6.5 cm | 固定，苹果从垫块上开始 |
 
-### 拇指软垫
+### Wuji Hand 2.2
 
-抓放场景加载 [`workspace_wuji_thumb_pads.usda`](workspace_wuji_thumb_pads.usda)。该图层把官方一代软垫版的左右拇指软垫固定到现有手模型的拇指第二节，保留源资产的三角网格、质量（每侧约 8.55 g）、惯量和碰撞过滤关系。来源为 [舞肌官方一代软垫 USD](https://github.com/wuji-technology/wuji-description/tree/4feaeb69bac8e06325b090abfbb3d784a5a9194a/hand/body-with-soft/usd)，网格和同目录的授权文件位于 `official_wuji/`。
+PI05 场景加载 [`workspace_wuji_hand_2_2.usda`](workspace_wuji_hand_2_2.usda)。双手用 [wuji-sim 的 Isaac Lab 配置](https://github.com/wuji-technology/wuji-sim/tree/af850cabfcd1b4e84b259d8930783c992263607a)指定的 `wuji-hand2-2-description==2026.11.18` Glove 版 USD，原始左右手文件和 MIT 授权在 `official_wuji_2_2/`。
 
-![右手拇指第二节的官方软垫，红框标出安装位置](camera_preview/thumb_pad_detail.jpg)
+2.2 自带腕部转接座和五指触觉垫，转接座的安装面与腕部相机支架外侧贴合。相机支架和相机位置照旧。腕部仍沿用已有的等效惯量，2.2 转接座的实体安装和整套腕部负载待实测确认。
 
-软垫碰撞网格使用 PhysX 柔顺接触。当前试验参数为静摩擦 1.0、动摩擦 0.8、接触刚度 2000 N/m、接触阻尼 15 N·s/m，均为仿真估值。刚度按 1 N 作用力对应约 0.5 mm 的压缩量取初值。柔顺性由接触求解器近似，软垫网格保持固定形状。
+双手沿用官方关节限位和碰撞过滤，关节 PD、等效电机惯量及力矩限制按 wuji-sim 的 MIT 示例设置。手部接触材质的静、动摩擦均为 0.7，触觉垫使用源资产的刚体碰撞。主场景保留原有 PhysX 时间步和机械臂控制。
+
+![抓放场景中的 Wuji Hand 2.2 Glove 右手](camera_preview/wuji_hand_2_2_detail.jpg)
+
+现有 PI05 权重使用一代手数据。本分支按解剖关节顺序映射到 2.2，并转换四个非拇指 MCP 侧摆轴的符号。这一映射用于仿真联调，两代的关节零点、行程和抓放效果仍需验证。

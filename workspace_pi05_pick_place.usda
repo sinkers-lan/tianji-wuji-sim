@@ -4,7 +4,6 @@
     doc = "Red-apple/green-plate workspace based on LeRobot episode 20261118_164904_948090. Dimensions are estimates from the RGB recordings."
     metersPerUnit = 1
     subLayers = [
-        @workspace_wuji_thumb_pads.usda@,
         @workspace_pi05_cameras.usda@
     ]
     upAxis = "Z"
@@ -54,7 +53,7 @@ over "Workspace"
         )
         {
             float physics:dynamicFriction = 0.8
-            float physics:staticFriction = 1.0
+            float physics:staticFriction = 1
         }
 
         def Xform "RedApple" (

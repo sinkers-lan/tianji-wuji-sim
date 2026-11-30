@@ -1,0 +1,623 @@
+#usda 1.0
+(
+    doc = "Wuji Hand 2.2 Glove assembly. Model and MIT actuator settings follow wuji-sim af850ca."
+)
+
+over "Workspace"
+{
+    def "Materials"
+    {
+        def Material "Wuji22Contact" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.7
+            float physics:staticFriction = 0.7
+        }
+    }
+
+    over "Robot"
+    {
+        over "Wuji_right" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+            references = @official_wuji_2_2/right/wujihand2_2_glove.usd@
+        )
+        {
+            rel material:binding:physics = </Workspace/Materials/Wuji22Contact>
+            matrix4d xformOp:transform = ( (-0.9999937895331604, -0.0014205581782959229, -0.003198951485952432, 0), (0.003197594929337732, 0.0009632174964746913, -0.999994431249099, 0), (0.00142364342363924, -0.9999984257796861, -0.0009585083359289387, 0), (0.31755537702066294, 0.5681447377206931, 1.051741495013235, 0.9999999999999993) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+
+            over "root_joint" (
+                active = false
+            )
+            {
+            }
+
+            over "joints"
+            {
+                over "r_thumb_cmc_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.0001457162
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_thumb_cmc_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.532
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00013663893
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_thumb_mcp" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.332
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00012735528
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_thumb_ip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.2
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00008768902
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_index_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.0001130474
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_index_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000051271607
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_index_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00004843783
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_index_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00007906192
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_middle_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00020110478
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_middle_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000071066555
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_middle_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00006054746
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_middle_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00005659272
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_ring_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00013938973
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_ring_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000035441077
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_ring_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000052339736
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_ring_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000060479484
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_pinky_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.669
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00009706259
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_pinky_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000038260543
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_pinky_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00004664456
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "r_pinky_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000047437778
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+            }
+        }
+
+        over "Mount_right"
+        {
+            rel physics:body1 = </Workspace/Robot/Wuji_right/r_mount>
+            point3f physics:localPos0 = (0, -0.1, 0)
+            quatf physics:localRot0 = (2.1073424e-8, 6.322027e-8, 0.70710677, 0.7071067)
+        }
+
+        over "Link7_R"
+        {
+            over "hand_bracket_visual0" (
+                active = false
+            )
+            {
+            }
+
+            over "hand_bracket_collision0" (
+                active = false
+            )
+            {
+            }
+        }
+
+        over "Wuji_left" (
+            prepend apiSchemas = ["MaterialBindingAPI"]
+            references = @official_wuji_2_2/left/wujihand2_2_glove.usd@
+        )
+        {
+            rel material:binding:physics = </Workspace/Materials/Wuji22Contact>
+            matrix4d xformOp:transform = ( (0.9999937776061453, -0.0014462897375375483, -0.003222945848398353, 0), (0.0032215938364449637, -0.0009495916875106439, 0.9999943798708253, 0), (-0.0014492131425342383, -0.9999984662388226, -0.0009448554833111105, 0), (-0.31754919900156514, 0.5681453162883221, 1.0517371260875967, 0.9999999999999991) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+
+            over "root_joint" (
+                active = false
+            )
+            {
+            }
+
+            over "joints"
+            {
+                over "l_thumb_cmc_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.0001457162
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_thumb_cmc_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.532
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00013663893
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_thumb_mcp" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.332
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00012735528
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_thumb_ip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.2
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00008768902
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_index_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.0001130474
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_index_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000051271607
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_index_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00004843783
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_index_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00007906192
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_middle_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00020110478
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_middle_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000071066555
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_middle_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00006054746
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_middle_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00005659272
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_ring_finger_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.62
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00013938973
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_ring_finger_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000035441077
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_ring_finger_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000052339736
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_ring_finger_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.251
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000060479484
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_pinky_mcp_flex" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.669
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00009706259
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_pinky_mcp_abd" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000038260543
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_pinky_pip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.00004664456
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+
+                over "l_pinky_dip" (
+                    prepend apiSchemas = ["PhysxJointAPI"]
+                )
+                {
+                    float drive:angular:physics:damping = 0.00052359875
+                    float drive:angular:physics:maxForce = 0.167
+                    float drive:angular:physics:stiffness = 0.017453292
+                    uniform token drive:angular:physics:type = "force"
+                    float physxJoint:armature = 0.000047437778
+                    float physxJoint:jointFriction = 0
+                    float physxJoint:maxJointVelocity = 5729.578
+                }
+            }
+        }
+
+        over "Mount_left"
+        {
+            rel physics:body1 = </Workspace/Robot/Wuji_left/l_mount>
+            point3f physics:localPos0 = (0, -0.1, 0)
+            quatf physics:localRot0 = (-0.70710677, 0.70710677, 0, 0)
+        }
+
+        over "Link7_L"
+        {
+            over "left_hand_bracket_visual0" (
+                active = false
+            )
+            {
+            }
+
+            over "left_hand_bracket_collision0" (
+                active = false
+            )
+            {
+            }
+        }
+    }
+}

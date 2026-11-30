@@ -4,6 +4,7 @@
     doc = "PI05 impedance scene with a built-in PhysX control graph."
     metersPerUnit = 1
     subLayers = [
+        @workspace_wuji_hand_2_2.usda@,
         @workspace_pi05_impedance.usda@
     ]
     upAxis = "Z"
