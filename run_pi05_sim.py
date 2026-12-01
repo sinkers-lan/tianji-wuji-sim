@@ -2,6 +2,7 @@
 
 import argparse
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from time import perf_counter
@@ -10,6 +11,8 @@ SCENE = Path(__file__).resolve().with_name("workspace_pi05_pick_place.usda")
 PROMPT = "用右手抓起红色苹果并放到绿色盘子上"
 CONTROL_HZ = 30
 HORIZON = 50
+ARM_MODES = ("joint_impedance", "position")
+ARM_MODE_LABELS = ("Joint impedance", "Position (measured tracking)")
 JOINTS = (
     *(f"Joint{i}_R" for i in range(1, 8)),
     *(f"right_finger{finger}_joint{joint}"
@@ -25,13 +28,14 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000, help="Local PI05 WebSocket port")
     parser.add_argument("--steps", type=int, default=0, help="Number of 30 Hz action ticks to apply")
-    parser.add_argument("--replan-steps", type=int, default=20, help="Ticks between observations")
+    parser.add_argument("--replan-steps", type=int, default=20, help="RTC observation interval in control ticks")
+    parser.add_argument("--arm-mode", choices=ARM_MODES, default=ARM_MODES[0], help="Right-arm drive profile")
     parser.add_argument("--timeout", type=float, default=180, help="Inference timeout in seconds")
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--gui", action="store_true", help="Watch and rerun the rollout in one Isaac Sim window")
     args = parser.parse_args()
-    if args.steps < 0 or not 1 <= args.replan_steps <= HORIZON:
-        parser.error("--steps must be nonnegative and --replan-steps must be between 1 and 50")
+    if args.steps < 0 or not 1 <= args.replan_steps < HORIZON:
+        parser.error("--steps must be nonnegative and --replan-steps must be between 1 and 49")
     if not 1 <= args.port <= 65535 or not 0 < args.timeout < float("inf"):
         parser.error("--port and --timeout must specify a valid port and a positive finite timeout")
     return args
@@ -47,9 +51,22 @@ def run(app, socket, args):
     # The known repository scene embeds the existing gravity compensation graph.
     carb.settings.get_settings().set_bool("/app/omni.graph.scriptnode/opt_in", True)
     context = omni.usd.get_context()
+    stage = context.get_stage()
+    view_path = view_camera = None
+    if args.gui:
+        from omni.kit.viewport.utility import get_active_viewport
+        from pxr import Gf
+
+        viewport = get_active_viewport()
+        if viewport is not None and stage is not None and stage.GetRootLayer().realPath == str(SCENE):
+            current_camera = UsdGeom.Camera(stage.GetPrimAtPath(viewport.camera_path))
+            if current_camera:
+                view_path = current_camera.GetPath()
+                view_camera = current_camera.GetCamera(Usd.TimeCode.Default())
+
     timeline = omni.timeline.get_timeline_interface()
     timeline.stop()
-    if context.get_stage() is not None:
+    if stage is not None:
         if rep.orchestrator.get_status() != rep.orchestrator.Status.STOPPED:
             rep.orchestrator.stop()
             rep.orchestrator.wait_until_complete()
@@ -79,14 +96,18 @@ def run(app, socket, args):
                 annotators[key] = annotator
 
             if args.gui:
-                from omni.kit.viewport.utility import get_active_viewport
-                from pxr import Gf
-
-                camera = UsdGeom.Camera.Define(stage, "/Pi05ThirdPerson")
-                pose = Gf.Matrix4d().SetLookAt(
-                    Gf.Vec3d(2.65, -3, 2.3), Gf.Vec3d(0, .55, .8), Gf.Vec3d(0, 0, 1)
-                ).GetInverse()
-                camera.AddTransformOp().Set(pose)
+                # Keep a scene camera attached to its original mount. Restore
+                # the free camera's world pose and optics in the new session.
+                camera = UsdGeom.Camera(stage.GetPrimAtPath(view_path)) if view_path else None
+                if not camera or not view_path.HasPrefix("/Workspace"):
+                    camera = UsdGeom.Camera.Define(stage, "/Pi05ThirdPerson")
+                    if view_camera is not None:
+                        camera.SetFromCamera(view_camera, Usd.TimeCode.Default())
+                    else:
+                        pose = Gf.Matrix4d().SetLookAt(
+                            Gf.Vec3d(2.65, -3, 2.3), Gf.Vec3d(0, .55, .8), Gf.Vec3d(0, 0, 1)
+                        ).GetInverse()
+                        camera.AddTransformOp().Set(pose)
                 get_active_viewport().camera_path = camera.GetPath()
 
         cameras.callback(timeline.pause)
@@ -102,6 +123,7 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     import omni.physics.tensors as tensors
     import omni.replicator.core as rep
     from openpi_client import msgpack_numpy
+    from pi05_rtc import handoff, rtc_observation
 
     rep.orchestrator.set_capture_on_play(False)
 
@@ -151,9 +173,15 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     max_step = np.array([np.deg2rad(.25)] * 7 + [.015] * 20, dtype=np.float32)
     max_step[9] = .005  # F1J3 uses the smaller increment from the real deployment.
     initial = robot.get_dof_positions()[0].copy()
+    position_tracker = None
+    if args.arm_mode == "position":
+        from pi05_position import PositionTracker
+
+        position_tracker = PositionTracker(initial[controlled[:7]], hz=CONTROL_HZ)
+    print(f"PI05_SIM_ARM_MODE {args.arm_mode}", flush=True)
     packer = msgpack_numpy.Packer()
 
-    def infer():
+    def observation():
         obs = frames()
         if obs is None:
             raise RuntimeError("A policy camera stopped producing frames")
@@ -161,6 +189,9 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
         if not np.isfinite(state).all():
             raise RuntimeError("Nonfinite simulated joint feedback")
         obs.update({"observation/state": state, "prompt": args.prompt})
+        return obs
+
+    def infer(obs):
         start = perf_counter()
         socket.send(packer.pack(obs))
         reply = socket.recv(timeout=args.timeout)
@@ -169,34 +200,67 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
         actions = np.asarray(msgpack_numpy.unpackb(reply)["actions"], dtype=np.float32)
         if actions.shape != (HORIZON, len(JOINTS)) or not np.isfinite(actions).all():
             raise RuntimeError(f"Invalid policy action chunk: {actions.shape}")
-        print(f"PI05_SIM_INFERENCE state={state.shape} actions={actions.shape} "
+        print(f"PI05_SIM_INFERENCE actions={actions.shape} rtc={'rtc' in obs} "
               f"latency_s={perf_counter() - start:.3f}", flush=True)
         return actions
 
-    actions = infer()
-    completed = 0
+    first_obs = observation()
+    actions = infer(first_obs)
+    delay_ticks = 5
+    if args.steps > args.replan_steps:
+        # The JAX RTC sampler can take much longer on its first call.
+        infer(rtc_observation(first_obs, actions, 0, delay_ticks))
+
+    anchor = 0
+    request_tick = None
+    pending = None
     clipped = 0
+    handoffs = 0
+    waits = 0
     roll_start = timeline.get_current_time()
-    for tick in range(args.steps):
-        chunk_index = tick % args.replan_steps
-        if tick and chunk_index == 0:
-            actions = infer()
-        raw = actions[chunk_index]
-        bounded = np.clip(raw, lower, upper)
-        clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
-        applied = np.clip(bounded, applied - max_step, applied + max_step)
-        targets[0, controlled] = applied
-        robot.set_dof_position_targets(targets, actors)
-        step()
-        completed += 1
+    with ThreadPoolExecutor(max_workers=1) as planner:
+        try:
+            for tick in range(args.steps):
+                age = tick - anchor
+                if pending is not None and (pending.done() or age == HORIZON):
+                    if not pending.done():
+                        # With no remaining targets, hold simulation time until
+                        # the reply arrives. Never replay stale actions.
+                        waits += 1
+                    arrival = tick - request_tick
+                    actions = handoff(actions, pending.result(), request_tick - anchor, arrival)
+                    anchor = request_tick
+                    pending = None
+                    age = arrival
+                    delay_ticks = max(1, arrival)
+                    handoffs += 1
+                    print(f"PI05_SIM_RTC_HANDOFF tick={tick} overlap_ticks={arrival}", flush=True)
+                if pending is None and age >= args.replan_steps and args.steps - tick > 1:
+                    delay = min(delay_ticks, HORIZON - age - 1)
+                    obs = rtc_observation(observation(), actions, age, delay)
+                    pending = planner.submit(infer, obs)
+                    request_tick = tick
+
+                raw = actions[age]
+                bounded = np.clip(raw, lower, upper)
+                clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
+                applied = np.clip(bounded, applied - max_step, applied + max_step)
+                targets[0, controlled] = applied
+                if position_tracker is not None:
+                    targets[0, controlled[:7]] = position_tracker.apply(applied[:7])
+                robot.set_dof_position_targets(targets, actors)
+                step()
+        finally:
+            if pending is not None and not pending.done():
+                socket.close()
 
     delta = np.abs(robot.get_dof_positions()[0] - initial)
     elapsed = timeline.get_current_time() - roll_start
-    print(f"PI05_SIM_DONE ticks={completed} sim_time_s={elapsed:.4f} "
+    print(f"PI05_SIM_DONE ticks={args.steps} sim_time_s={elapsed:.4f} "
           f"right_arm_delta_deg={np.rad2deg(delta[controlled[:7]].max()):.4f} "
           f"right_hand_delta_deg={np.rad2deg(delta[controlled[7:]].max()):.4f} "
           f"left_delta_deg={np.rad2deg(delta[held].max()):.4f} "
-          f"joint_limit_clips={clipped}", flush=True)
+          f"joint_limit_clips={clipped} rtc_handoffs={handoffs} rtc_waits={waits}", flush=True)
 
 
 def run_policy(app, args):
@@ -204,7 +268,7 @@ def run_policy(app, args):
     from openpi_client import msgpack_numpy
 
     with websockets.sync.client.connect(
-        f"ws://127.0.0.1:{args.port}", open_timeout=5, compression=None, max_size=None
+        f"ws://127.0.0.1:{args.port}", open_timeout=5, close_timeout=1, compression=None, max_size=None
     ) as socket:
         metadata = msgpack_numpy.unpackb(socket.recv(timeout=5))
         if metadata.get("action_horizon") != HORIZON:
@@ -222,26 +286,31 @@ def run_viewer(app, args):
         nonlocal pending
         pending = True
 
-    window = ui.Window("PI05 Runner", width=265, height=100, dockPreference=ui.DockPreference.LEFT_BOTTOM)
+    window = ui.Window("PI05 Runner", width=265, height=125, dockPreference=ui.DockPreference.LEFT_BOTTOM)
     with window.frame:
         with ui.VStack(spacing=6):
             status = ui.Label("Ready to run", height=22)
+            mode = ui.ComboBox(ARM_MODES.index(args.arm_mode), *ARM_MODE_LABELS, height=24)
             button = ui.Button("Run again", clicked_fn=request_run, height=30)
 
     while app.is_running():
         if pending:
             pending = False
             button.enabled = False
+            mode.enabled = False
+            selected = mode.model.get_item_value_model().as_int
+            run_args = argparse.Namespace(**{**vars(args), "arm_mode": ARM_MODES[selected]})
             status.text = "Running from the initial scene..."
             app.update()
             try:
-                run_policy(app, args)
+                run_policy(app, run_args)
                 status.text = "Finished. Run again to reset."
             except Exception as error:
                 traceback.print_exc()
                 status.text = "Run stopped. See the terminal log."
                 print(f"PI05_SIM_RUN_STOPPED {error}", flush=True)
             finally:
+                mode.enabled = True
                 button.enabled = True
         app.update()
 
