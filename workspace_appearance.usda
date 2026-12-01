@@ -41,6 +41,13 @@ over "Workspace"
 
     over "Robot"
     {
+        double3 xformOp:translate = (0, 0, -0.14284103872496816)
+
+        over "Anchor"
+        {
+            point3f physics:localPos0 = (0, 0, -0.14284103872496816)
+        }
+
         over "Link4_R"
         {
             over "Link4_R_visual0" (
@@ -212,10 +219,13 @@ over "Workspace"
 
     over "Environment"
     {
+        # The head and arm mounts are authored under Environment. Match the
+        # robot assembly's installation offset while keeping the floor stand fixed.
         over "Base_L_visual0" (
             prepend apiSchemas = ["MaterialBindingAPI"]
         )
         {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
             rel material:binding = </Workspace/Looks/ArmShell>
         }
 
@@ -223,7 +233,128 @@ over "Workspace"
             prepend apiSchemas = ["MaterialBindingAPI"]
         )
         {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
             rel material:binding = </Workspace/Looks/ArmShell>
+        }
+
+        over "head_bracket_main_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "head_bracket_main_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "head_camera_mount_plate_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "head_camera_mount_plate_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_link_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_link_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_screw_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_screw_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_IMU_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_IMU_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_depth_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_depth_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_left_ir_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_left_ir_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_left_ir_optical_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_left_ir_optical_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_right_ir_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_right_ir_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_right_ir_optical_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_right_ir_optical_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_optical_frame_visual0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
+        }
+
+        over "ob_camera_color_optical_frame_collision0"
+        {
+            double3 xformOp:translate:heightCorrection = (0, 0, -0.14284103872496816)
         }
     }
 }
