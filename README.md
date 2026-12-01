@@ -66,7 +66,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 右腕相机、相机支架及右手安装方向采用 `af9407e` 的安装关系，即右腕组件绕 TCP 转回 90° 之前的版本。
 
-下图取自上一版采用镜像腕部安装的 2.2 场景。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+下图取自干净场景的初始姿态，使用当前腕部安装关系和空桌面。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 
