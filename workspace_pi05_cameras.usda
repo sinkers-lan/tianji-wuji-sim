@@ -71,9 +71,9 @@ over "Workspace"
                 float omni:lensdistortion:opencvPinhole:p1 = -0.000009714867
                 float omni:lensdistortion:opencvPinhole:p2 = 0.00022080938
                 float verticalAperture = 58.51052
-                quatd xformOp:orient = (0.7631563544273376, -0.6403422355651855, 0.06654547899961472, 0.05591006577014923)
+                quatd xformOp:orient = (0.5866877907406437, -0.4923247023628888, -0.4925782759017058, -0.413255932502921)
                 double3 xformOp:scale = (1, 1, 1)
-                double3 xformOp:translate = (0.00286710262298584, -0.10232654213905334, 0.06804153323173523)
+                double3 xformOp:translate = (-0.06804153323173523, -0.10232654213905334, 0.00286710262298584)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
         }

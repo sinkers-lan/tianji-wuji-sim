@@ -64,7 +64,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 头部相机固定在机架上，双腕相机随各自的末端连杆运动。光心和朝向来自安装关系，焦距、主点和畸变参数来自驱动报告。 [ROS CameraInfo](camera_rgb_driver_info.json)
 
-右腕相机、相机支架及右手安装方向采用 `af9407e` 的安装关系，即右腕组件绕 TCP 转回 90° 之前的版本。
+右手、右腕相机和支架采用 `af9407e` 中绕 TCP 转回 90° 之前的安装关系。左侧以右侧为基准做镜像安装。腕部 RGB 预览使用两台相机各自的原始画面方向。
 
 下图取自干净场景的初始姿态，使用当前腕部安装关系和空桌面。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
