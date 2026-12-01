@@ -11,6 +11,8 @@ SCENE = Path(__file__).resolve().with_name("workspace_pi05_pick_place.usda")
 PROMPT = "用右手抓起红色苹果并放到绿色盘子上"
 CONTROL_HZ = 30
 HORIZON = 50
+# Right thumb feedback in the first frame of the Gen1 PI05 grasp recording.
+THUMB_START_RAD = (0.0607995, -0.1491650, 1.1570033, -0.1623212)
 ARM_MODES = ("joint_impedance", "position")
 ARM_MODE_LABELS = ("Joint impedance", "Position (measured tracking)")
 JOINTS = (
@@ -169,9 +171,19 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     lower, upper = limits.T
     targets = robot.get_dof_position_targets()
     actors = np.array([0], dtype=np.int32)
+    thumb = slice(7, 11)
+    thumb_dofs = controlled[thumb]
+    thumb_start = np.clip(THUMB_START_RAD, lower[thumb], upper[thumb])
+    start_positions = robot.get_dof_positions()
+    start_positions[0, thumb_dofs] = thumb_start
+    robot.set_dof_positions(start_positions, actors)
+    sim.update_articulations_kinematic()
+    targets[0, thumb_dofs] = thumb_start
+    robot.set_dof_position_targets(targets, actors)
+    step()
+
     applied = targets[0, controlled].copy()
     max_step = np.array([np.deg2rad(.25)] * 7 + [.015] * 20, dtype=np.float32)
-    max_step[9] = .005  # F1J3 uses the smaller increment from the real deployment.
     initial = robot.get_dof_positions()[0].copy()
     position_tracker = None
     if args.arm_mode == "position":
