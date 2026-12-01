@@ -3,6 +3,21 @@
 import numpy as np
 
 
+def command_plan(actions, previous, lower, upper, rate_limit, start=0):
+    """Project the remaining policy targets through the same limits as execution."""
+    plan = np.clip(actions, lower, upper)
+    if rate_limit:
+        arm_step = np.deg2rad(0.375)
+        hand_step = 0.015
+        for target in plan[start:]:
+            arm_delta = target[:7] - previous[:7]
+            scale = arm_step / max(arm_step, np.max(np.abs(arm_delta)))
+            target[:7] = previous[:7] + arm_delta * scale
+            target[7:] = np.clip(target[7:], previous[7:] - hand_step, previous[7:] + hand_step)
+            previous = target
+    return plan
+
+
 def rtc_observation(observation, old_actions, elapsed, delay):
     """Express the remaining plan relative to the new observation's tick."""
     horizon = len(old_actions)

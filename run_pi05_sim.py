@@ -32,6 +32,8 @@ def parse_args():
     parser.add_argument("--steps", type=int, default=0, help="Number of 30 Hz action ticks to apply")
     parser.add_argument("--replan-steps", type=int, default=20, help="RTC observation interval in control ticks")
     parser.add_argument("--arm-mode", choices=ARM_MODES, default=ARM_MODES[0], help="Right-arm drive profile")
+    parser.add_argument("--no-rate-limit", action="store_true",
+                        help="Send joint targets without the arm or hand command step limits")
     parser.add_argument("--timeout", type=float, default=180, help="Inference timeout in seconds")
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--gui", action="store_true", help="Watch and rerun the rollout in one Isaac Sim window")
@@ -85,7 +87,7 @@ def run(app, socket, args):
     stage = context.get_stage()
 
     with ExitStack() as cameras:
-        annotators = {}
+        rgb_cameras = {}
         with Usd.EditContext(stage, stage.GetSessionLayer()):
             for key, path, (height, width) in CAMERAS:
                 if not stage.GetPrimAtPath(path).IsA(UsdGeom.Camera):
@@ -95,7 +97,8 @@ def run(app, socket, args):
                 annotator = rep.AnnotatorRegistry.get_annotator("rgb", device="cpu")
                 annotator.attach([product])
                 cameras.callback(annotator.detach)
-                annotators[key] = annotator
+                product.hydra_texture.set_updates_enabled(False)
+                rgb_cameras[key] = (product, annotator)
 
             if args.gui:
                 # Keep a scene camera attached to its original mount. Restore
@@ -117,27 +120,37 @@ def run(app, socket, args):
             # Let the viewport finish opening before starting the physics timeline.
             for _ in range(20):
                 app.update()
-        rollout(app, socket, args, context, stage, timeline, annotators)
+        rollout(app, socket, args, context, stage, timeline, rgb_cameras)
 
 
-def rollout(app, socket, args, context, stage, timeline, annotators):
+def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
     import numpy as np
     import omni.physics.tensors as tensors
     import omni.replicator.core as rep
     from openpi_client import msgpack_numpy
-    from pi05_rtc import handoff, rtc_observation
+    from pi05_rtc import command_plan, handoff, rtc_observation
 
     rep.orchestrator.set_capture_on_play(False)
 
-    def step():
+    def step(*, capture=False):
         if not app.is_running() or not timeline.is_playing() or context.get_stage() != stage:
             raise RuntimeError("The simulation stopped or switched stages")
-        rep.orchestrator.step(delta_time=1 / CONTROL_HZ, rt_subframes=1, pause_timeline=False)
+        try:
+            if capture:
+                for product, _ in rgb_cameras.values():
+                    product.hydra_texture.set_updates_enabled(True)
+            rep.orchestrator.step(delta_time=1 / CONTROL_HZ, rt_subframes=1, pause_timeline=False,
+                                  wait_for_render=capture)
+        finally:
+            if capture:
+                for product, _ in rgb_cameras.values():
+                    product.hydra_texture.set_updates_enabled(False)
 
     def frames():
         images = {}
         for key, _, shape in CAMERAS:
-            data = np.asarray(annotators[key].get_data())
+            _, annotator = rgb_cameras[key]
+            data = np.asarray(annotator.get_data())
             if not data.size:
                 return None
             if data.shape not in ((*shape, 3), (*shape, 4)) or data.dtype != np.uint8:
@@ -152,7 +165,7 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
             timeline.play()
             app.update()
             continue
-        step()
+        step(capture=True)
         images = frames()
         if images is not None and all(np.std(image[::16, ::16]) > 1 for image in images.values()):
             break
@@ -180,17 +193,17 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
     sim.update_articulations_kinematic()
     targets[0, thumb_dofs] = thumb_start
     robot.set_dof_position_targets(targets, actors)
-    step()
+    step(capture=True)
 
     applied = targets[0, controlled].copy()
-    max_step = np.array([np.deg2rad(.25)] * 7 + [.015] * 20, dtype=np.float32)
+    use_rate_limit = not getattr(args, "no_rate_limit", False)
     initial = robot.get_dof_positions()[0].copy()
     position_tracker = None
     if args.arm_mode == "position":
         from pi05_position import PositionTracker
 
         position_tracker = PositionTracker(initial[controlled[:7]], hz=CONTROL_HZ)
-    print(f"PI05_SIM_ARM_MODE {args.arm_mode}", flush=True)
+    print(f"PI05_SIM_ARM_MODE {args.arm_mode} command_rate_limit={use_rate_limit}", flush=True)
     packer = msgpack_numpy.Packer()
 
     def observation():
@@ -218,13 +231,15 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
 
     first_obs = observation()
     actions = infer(first_obs)
+    plan = command_plan(actions, applied, lower, upper, use_rate_limit)
     delay_ticks = 5
     if args.steps > args.replan_steps:
         # The JAX RTC sampler can take much longer on its first call.
-        infer(rtc_observation(first_obs, actions, 0, delay_ticks))
+        infer(rtc_observation(first_obs, plan, 0, delay_ticks))
 
     anchor = 0
     request_tick = None
+    next_observation_tick = args.replan_steps
     pending = None
     clipped = 0
     handoffs = 0
@@ -240,28 +255,32 @@ def rollout(app, socket, args, context, stage, timeline, annotators):
                         # the reply arrives. Never replay stale actions.
                         waits += 1
                     arrival = tick - request_tick
-                    actions = handoff(actions, pending.result(), request_tick - anchor, arrival)
+                    actions = handoff(plan, pending.result(), request_tick - anchor, arrival)
+                    plan = command_plan(actions, applied, lower, upper, use_rate_limit, start=arrival)
                     anchor = request_tick
                     pending = None
                     age = arrival
                     delay_ticks = max(1, arrival)
                     handoffs += 1
                     print(f"PI05_SIM_RTC_HANDOFF tick={tick} overlap_ticks={arrival}", flush=True)
-                if pending is None and age >= args.replan_steps and args.steps - tick > 1:
+                if pending is None and tick >= next_observation_tick and args.steps - tick > 1:
                     delay = min(delay_ticks, HORIZON - age - 1)
-                    obs = rtc_observation(observation(), actions, age, delay)
+                    obs = rtc_observation(observation(), plan, age, delay)
                     pending = planner.submit(infer, obs)
                     request_tick = tick
+                    next_observation_tick = tick + args.replan_steps
 
                 raw = actions[age]
                 bounded = np.clip(raw, lower, upper)
                 clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
-                applied = np.clip(bounded, applied - max_step, applied + max_step)
+                applied = plan[age]
                 targets[0, controlled] = applied
                 if position_tracker is not None:
                     targets[0, controlled[:7]] = position_tracker.apply(applied[:7])
                 robot.set_dof_position_targets(targets, actors)
-                step()
+                # Finish the next observation on the physics step that reaches its pose.
+                capture = next_observation_tick <= tick + 1 < args.steps - 1
+                step(capture=capture)
         finally:
             if pending is not None and not pending.done():
                 socket.close()
@@ -298,11 +317,15 @@ def run_viewer(app, args):
         nonlocal pending
         pending = True
 
-    window = ui.Window("PI05 Runner", width=265, height=125, dockPreference=ui.DockPreference.LEFT_BOTTOM)
+    window = ui.Window("PI05 Runner", width=265, height=157, dockPreference=ui.DockPreference.LEFT_BOTTOM)
     with window.frame:
         with ui.VStack(spacing=6):
             status = ui.Label("Ready to run", height=22)
             mode = ui.ComboBox(ARM_MODES.index(args.arm_mode), *ARM_MODE_LABELS, height=24)
+            with ui.HStack(height=22):
+                rate_limit = ui.CheckBox(width=22)
+                rate_limit.model.set_value(not args.no_rate_limit)
+                ui.Label("Limit arm and hand command steps")
             button = ui.Button("Run again", clicked_fn=request_run, height=30)
 
     while app.is_running():
@@ -310,8 +333,12 @@ def run_viewer(app, args):
             pending = False
             button.enabled = False
             mode.enabled = False
+            rate_limit.enabled = False
             selected = mode.model.get_item_value_model().as_int
-            run_args = argparse.Namespace(**{**vars(args), "arm_mode": ARM_MODES[selected]})
+            run_args = argparse.Namespace(**{
+                **vars(args), "arm_mode": ARM_MODES[selected],
+                "no_rate_limit": not rate_limit.model.as_bool,
+            })
             status.text = "Running from the initial scene..."
             app.update()
             try:
@@ -323,6 +350,7 @@ def run_viewer(app, args):
                 print(f"PI05_SIM_RUN_STOPPED {error}", flush=True)
             finally:
                 mode.enabled = True
+                rate_limit.enabled = True
                 button.enabled = True
         app.update()
 
