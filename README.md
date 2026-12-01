@@ -66,7 +66,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 右手和右腕相机组件绕右腕 TCP 的 Z 轴转回了 90°，安装位置与左侧近似镜像。
 
-下图取自干净场景的初始姿态，使用当前腕部安装关系和空桌面。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+下图取自一代手抓放场景的初始姿态，桌面上摆有红苹果、绿盘和黑色垫块。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 
