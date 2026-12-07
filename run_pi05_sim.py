@@ -14,7 +14,7 @@ HORIZON = 50
 # Right thumb feedback in the first frame of the Gen1 PI05 grasp recording.
 THUMB_START_RAD = (0.0607995, -0.1491650, 1.1570033, -0.1623212)
 ARM_MODES = ("joint_impedance", "position")
-ARM_MODE_LABELS = ("Joint impedance", "Position (measured tracking)")
+ARM_MODE_LABELS = ("Tianji PD", "Position (same PD drive)")
 JOINTS = (
     *(f"Joint{i}_R" for i in range(1, 8)),
     *(f"right_finger{finger}_joint{joint}"
@@ -198,12 +198,16 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
     applied = targets[0, controlled].copy()
     use_rate_limit = not getattr(args, "no_rate_limit", False)
     initial = robot.get_dof_positions()[0].copy()
-    position_tracker = None
-    if args.arm_mode == "position":
-        from pi05_position import PositionTracker
+    from pi05_pd import TargetVelocityEstimator, clear_arm_velocity_targets
 
-        position_tracker = PositionTracker(initial[controlled[:7]], hz=CONTROL_HZ)
-    print(f"PI05_SIM_ARM_MODE {args.arm_mode} command_rate_limit={use_rate_limit}", flush=True)
+    arm_indices = controlled[:7]
+    pd_node = stage.GetPrimAtPath("/Workspace/Pi05Control/Impedance")
+    filter_seconds = pd_node.GetAttribute("inputs:targetVelocityFilterSeconds").Get()
+    velocity_estimator = TargetVelocityEstimator(targets[0, arm_indices], filter_seconds)
+    velocity_targets = robot.get_dof_velocity_targets().copy()
+    clear_arm_velocity_targets(robot, actors, arm_indices)
+    print(f"PI05_SIM_ARM_MODE {args.arm_mode} controller=tianji_public_pd "
+          f"target_velocity_filter_s={filter_seconds} command_rate_limit={use_rate_limit}", flush=True)
     packer = msgpack_numpy.Packer()
 
     def observation():
@@ -275,13 +279,15 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
                 clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
                 applied = plan[age]
                 targets[0, controlled] = applied
-                if position_tracker is not None:
-                    targets[0, controlled[:7]] = position_tracker.apply(applied[:7])
+                velocity_targets[0, arm_indices] = velocity_estimator.update(
+                    targets[0, arm_indices], 1 / CONTROL_HZ)
                 robot.set_dof_position_targets(targets, actors)
+                robot.set_dof_velocity_targets(velocity_targets, actors)
                 # Finish the next observation on the physics step that reaches its pose.
                 capture = next_observation_tick <= tick + 1 < args.steps - 1
                 step(capture=capture)
         finally:
+            clear_arm_velocity_targets(robot, actors, arm_indices)
             if pending is not None and not pending.done():
                 socket.close()
 

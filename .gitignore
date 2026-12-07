@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+/CONTROL_EVIDENCE.md
+/PD_VALIDATION.md

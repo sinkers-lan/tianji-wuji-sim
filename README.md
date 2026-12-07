@@ -36,7 +36,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 勾选 **Limit arm and hand command steps** 时，右臂 7 轴按同一比例接近目标，每轴每帧最多 0.375°，右手各轴每帧最多 0.015 rad。RTC 使用同一段经过限速的后续目标衔接动作，观测里的关节角来自仿真反馈。取消勾选后点击 **Run again**，右臂和右手直接使用关节角度范围内的目标。命令行可用 `--no-rate-limit` 选择同样的设置。
 
-每轮开始前可选择右臂控制方式。**Joint impedance** 沿用场景的阻抗驱动。**Position (measured tracking)** 在同一个 PhysX 位置驱动前加入按实机位置模式录包拟合的逐轴命令滞后。命令行可用 `--arm-mode position` 选择。该参数来自右臂速度和加速度均设为 100% 的录包。J2 的运动样本不足，使用其他轴的延迟中位数。该设置只拟合角度跟踪，接触响应和实机力矩限制仍待核实。
+每轮开始前可选择右臂控制方式。**Tianji PD** 使用天机公开的 PD 阻尼换算。位置目标直接取限位、限速后的角度；目标速度由这份角度的滤波副本按仿真时间差分得到，写入 PhysX 的速度目标。滤波采用一阶低通，时间常数暂设为 1/30 秒，这是项目选择，不是天机公布的滤波参数。回合结束时清零速度目标。原 `--arm-mode position` 兼容选项和面板中的 **Position (same PD drive)** 目前使用相同驱动，额外的逐轴延迟和插值已移除。两者不能视为真机两种模式的完整复现。
 
 ### 抓放物品
 
@@ -76,7 +76,7 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 ### 控制与来源
 
-右臂使用 PI05 部署的刚度、阻尼比例和末端质量与质心。左臂使用同样的阻抗比例及左臂自己的负载配置。阻尼根据初始姿态下的各关节惯量近似计算，末端惯量采用等效质量近似。
+双臂保留原部署的刚度、阻尼输入和各自的负载配置。阻尼换算采用天机 PD 文档的 `Kd = 1.5 * (1 + D_input) * TorqueMax / VelMax`，使用场景中的缩放参数并转换为弧度单位。原基于初始惯量的逐轴阻尼换算已经移除。直接打开 USD 点 Play 时，目标速度为零，维持场景初始目标；PI05 Runner 更新目标时才估计并写入目标速度。末端惯量仍有等效质量近似，力矩限制与重力补偿也没有证明与固件完全一致。实现选择和适用范围见 [PD 控制说明](PD_CONTROL.md)。
 
 `build_pi05_scene.py` 使用当前装配与初始位图层生成两个 PI05 USD 图层，并将 `pi05_graph_controller.py` 的源码嵌入场景入口。第一代舞肌手模型的授权文件位于 `official_wuji/LICENSE`。 [Wuji Technology 模型来源](https://github.com/wuji-technology/wuji-description/tree/4feaeb69bac8e06325b090abfbb3d784a5a9194a)
 

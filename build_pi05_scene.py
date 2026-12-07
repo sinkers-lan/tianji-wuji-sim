@@ -10,7 +10,11 @@ import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 STIFFNESS = [2, 2, 2, 1.6, 1, 1, 1]  # N m / degree
-DAMPING_RATIOS = [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
+DAMPING_PARAMETERS = [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
+# PD scaling constants for this scene; units N m and deg/s.
+TORQUE_MAX = [108, 108, 35, 35, 18, 18, 18]
+VELOCITY_MAX_DEG = [180] * 7
+TARGET_VELOCITY_FILTER_SECONDS = 1 / 30  # Local choice, not a vendor parameter.
 PAYLOADS = {"L": (0.783, (13.574, 4.605, 99.013)),
             # Right tool assembly was rotated +90 degrees around the TCP Z axis.
             "R": (0.987, (-6.692, 17.320, 66.900))}
@@ -83,7 +87,7 @@ def main():
     UsdGeom.SetStageMetersPerUnit(stage, 1)
     layer.documentation = (
         "PI05 stiffness and payload mass/CoM. Left arm mirrors right-arm gains. "
-        "Launch with play_pi05_scene.py for damping-ratio mapping and gravity compensation."
+        "The workspace_pi05.usda graph supplies public-PD damping and gravity compensation."
     )
     for side, (mass, com_mm) in PAYLOADS.items():
         apply_payload(stage, side, mass, com_mm)
@@ -102,7 +106,7 @@ def build_autoplay_scene():
     stage.SetDefaultPrim(stage.GetPrimAtPath("/Workspace"))
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1)
-    layer.documentation = "PI05 impedance scene with a built-in PhysX control graph."
+    layer.documentation = "PI05 scene with Tianji public-PD damping and gravity compensation."
 
     graph = stage.DefinePrim("/Workspace/Pi05Control", "OmniGraph")
     graph.CreateAttribute("evaluator:type", Sdf.ValueTypeNames.Token).Set("execution")
@@ -120,7 +124,11 @@ def build_autoplay_scene():
     control.CreateAttribute("node:type", Sdf.ValueTypeNames.Token).Set("omni.graph.scriptnode.ScriptNode")
     control.CreateAttribute("node:typeVersion", Sdf.ValueTypeNames.Int).Set(1)
     control.CreateAttribute("inputs:execIn", Sdf.ValueTypeNames.UInt).AddConnection(pulse.GetPath())
-    control.CreateAttribute("inputs:dampingRatios", Sdf.ValueTypeNames.DoubleArray).Set(DAMPING_RATIOS)
+    control.CreateAttribute("inputs:dampingParameters", Sdf.ValueTypeNames.DoubleArray).Set(DAMPING_PARAMETERS)
+    control.CreateAttribute("inputs:torqueMax", Sdf.ValueTypeNames.DoubleArray).Set(TORQUE_MAX)
+    control.CreateAttribute("inputs:velocityMaxDeg", Sdf.ValueTypeNames.DoubleArray).Set(VELOCITY_MAX_DEG)
+    control.CreateAttribute("inputs:targetVelocityFilterSeconds", Sdf.ValueTypeNames.Double).Set(
+        TARGET_VELOCITY_FILTER_SECONDS)
     control.CreateAttribute("inputs:script", Sdf.ValueTypeNames.String).Set(
         (ROOT / "pi05_graph_controller.py").read_text(encoding="utf-8"))
     layer.Save()

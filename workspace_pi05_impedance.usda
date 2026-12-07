@@ -1,7 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "Workspace"
-    doc = "PI05 stiffness and payload mass/CoM. Left arm mirrors right-arm gains. Launch with play_pi05_scene.py for damping-ratio mapping and gravity compensation."
+    doc = "PI05 stiffness and payload mass/CoM. Left arm mirrors right-arm gains. The workspace_pi05.usda graph supplies public-PD damping and gravity compensation."
     metersPerUnit = 1
     subLayers = [
         @workspace_measured_arms.usda@
