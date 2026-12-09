@@ -55,26 +55,27 @@ over "Workspace"
                 float exposure:fStop = 5
                 float exposure:responsivity = 1.1026709
                 float exposure:time = 0.02
-                float horizontalAperture = 103.36858
+                float horizontalAperture = 86.14046478271484
                 token omni:lensdistortion:model = "opencvPinhole"
-                float omni:lensdistortion:opencvPinhole:cx = 426.2516
-                float omni:lensdistortion:opencvPinhole:cy = 235.02522
-                float omni:lensdistortion:opencvPinhole:fx = 410.18265
-                float omni:lensdistortion:opencvPinhole:fy = 410.14874
-                int2 omni:lensdistortion:opencvPinhole:imageSize = (848, 480)
-                float omni:lensdistortion:opencvPinhole:k1 = -1.0759697
-                float omni:lensdistortion:opencvPinhole:k2 = 0.63325375
-                float omni:lensdistortion:opencvPinhole:k3 = -0.123540066
-                float omni:lensdistortion:opencvPinhole:k4 = -1.05453
-                float omni:lensdistortion:opencvPinhole:k5 = 0.6059048
-                float omni:lensdistortion:opencvPinhole:k6 = -0.1130347
-                float omni:lensdistortion:opencvPinhole:p1 = -0.000009714867
-                float omni:lensdistortion:opencvPinhole:p2 = 0.00022080938
-                float verticalAperture = 58.51052
+                float omni:lensdistortion:opencvPinhole:cx = 322.0392150878906
+                float omni:lensdistortion:opencvPinhole:cy = 235.79649353027344
+                float omni:lensdistortion:opencvPinhole:fx = 371.48626708984375
+                float omni:lensdistortion:opencvPinhole:fy = 371.45556640625
+                int2 omni:lensdistortion:opencvPinhole:imageSize = (640, 480)
+                float omni:lensdistortion:opencvPinhole:k1 = -1.0759696960449219
+                float omni:lensdistortion:opencvPinhole:k2 = 0.6332537531852722
+                float omni:lensdistortion:opencvPinhole:k3 = -0.12354006618261337
+                float omni:lensdistortion:opencvPinhole:k4 = -1.0545300245285034
+                float omni:lensdistortion:opencvPinhole:k5 = 0.6059048175811768
+                float omni:lensdistortion:opencvPinhole:k6 = -0.1130347028374672
+                float omni:lensdistortion:opencvPinhole:p1 = -9.714866791910026e-06
+                float omni:lensdistortion:opencvPinhole:p2 = 0.00022080937924329191
+                float verticalAperture = 64.61068725585938
                 quatd xformOp:orient = (0.5866877907406437, -0.4923247023628888, -0.4925782759017058, -0.413255932502921)
                 double3 xformOp:scale = (1, 1, 1)
                 double3 xformOp:translate = (-0.06804153323173523, -0.10232654213905334, 0.00286710262298584)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                matrix4d xformOp:transform = ( ( 0.1731988174940176, 0.0001946741390427872, 0.9848868623962113, 0.0 ), ( 0.9848868799631563, 2.4049208587508322e-05, -0.17319882533688094, 0.0 ), ( -5.74030817944984e-05, 0.9999999807618074, -0.00018756671092232458, 0.0 ), ( -0.05561763747463466, -0.11904520642599309, 0.0006764345954995976, 1.0000000000000002 ) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
             }
         }
 
@@ -88,26 +89,27 @@ over "Workspace"
                 float exposure:fStop = 5
                 float exposure:responsivity = 1.1026709
                 float exposure:time = 0.02
-                float horizontalAperture = 103.41884
+                float horizontalAperture = 86.18234252929688
                 token omni:lensdistortion:model = "opencvPinhole"
-                float omni:lensdistortion:opencvPinhole:cx = 423.98306
-                float omni:lensdistortion:opencvPinhole:cy = 235.76791
-                float omni:lensdistortion:opencvPinhole:fx = 409.98334
-                float omni:lensdistortion:opencvPinhole:fy = 409.65958
-                int2 omni:lensdistortion:opencvPinhole:imageSize = (848, 480)
-                float omni:lensdistortion:opencvPinhole:k1 = -1.184727
-                float omni:lensdistortion:opencvPinhole:k2 = 0.6752788
-                float omni:lensdistortion:opencvPinhole:k3 = -0.094411254
-                float omni:lensdistortion:opencvPinhole:k4 = -1.1642814
-                float omni:lensdistortion:opencvPinhole:k5 = 0.6478373
-                float omni:lensdistortion:opencvPinhole:k6 = -0.08334409
-                float omni:lensdistortion:opencvPinhole:p1 = 0.0003613887
-                float omni:lensdistortion:opencvPinhole:p2 = 0.00007654906
-                float verticalAperture = 58.538963
+                float omni:lensdistortion:opencvPinhole:cx = 319.9847106933594
+                float omni:lensdistortion:opencvPinhole:cy = 236.4691162109375
+                float omni:lensdistortion:opencvPinhole:fx = 371.3057556152344
+                float omni:lensdistortion:opencvPinhole:fy = 371.0125427246094
+                int2 omni:lensdistortion:opencvPinhole:imageSize = (640, 480)
+                float omni:lensdistortion:opencvPinhole:k1 = -1.1847269535064697
+                float omni:lensdistortion:opencvPinhole:k2 = 0.6752787828445435
+                float omni:lensdistortion:opencvPinhole:k3 = -0.09441125392913818
+                float omni:lensdistortion:opencvPinhole:k4 = -1.1642813682556152
+                float omni:lensdistortion:opencvPinhole:k5 = 0.6478372812271118
+                float omni:lensdistortion:opencvPinhole:k6 = -0.08334408700466156
+                float omni:lensdistortion:opencvPinhole:p1 = 0.00036138869472779334
+                float omni:lensdistortion:opencvPinhole:p2 = 7.654906221432611e-05
+                float verticalAperture = 64.6878433227539
                 quatd xformOp:orient = (-0.4130000174045563, 0.4923436939716339, 0.4925634562969208, 0.5868644714355469)
                 double3 xformOp:scale = (1, 1, 1)
                 double3 xformOp:translate = (0.06804114580154419, -0.10232651233673096, 0.00286710262298584)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                matrix4d xformOp:transform = ( ( -0.17409746050677385, 0.00019468443195673891, 0.9847284074012816, 0.0 ), ( 0.9847284265935038, 2.4074699943728642e-05, 0.17409745914025246, 0.0 ), ( 1.0187024003238676e-05, 0.9999999807591902, -0.00019590263848591163, 0.0 ), ( 0.055617250656398665, -0.11904524333089994, 0.0006764347034040052, 1.0 ) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
             }
         }
     }

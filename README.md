@@ -64,9 +64,13 @@ env -u LD_LIBRARY_PATH -u CONDA_PREFIX \
 
 头部相机固定在机架上，双腕相机随各自的末端连杆运动。光心和朝向来自安装关系，焦距、主点和畸变参数来自驱动报告。 [ROS CameraInfo](camera_rgb_driver_info.json)
 
-右手、右腕相机和支架采用 `af9407e` 中绕 TCP 转回 90° 之前的安装关系。左侧以右侧为基准做镜像安装。腕部 RGB 预览使用两台相机各自的原始画面方向。
+双手保留当前 2.2 版安装关系。左右腕部相机支架更新为 v8：去掉原来的 20 mm 后退台阶，伸出长度累计缩短 17.11 mm，夹角为 0°；左支架与右支架镜像。相机外观、碰撞网格和 RGB 光学坐标系随支架一起更新。腕部 RGB 预览保留各自的原始画面方向。
 
-下图取自干净场景的初始姿态，使用当前腕部安装关系和空桌面。头部原图为 1280×720，双腕原图均为 848×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
+左右 STEP 和设计参数见 [`assets/wrist_camera_brackets_v8/`](assets/wrist_camera_brackets_v8/README.md)。
+
+![v8 支架与手、机械臂的侧面安装效果](camera_preview/wrist_brackets_v8.png)
+
+下图取自干净场景的初始姿态，使用当前腕部安装关系和空桌面。头部原图为 1280×720，双腕原图均为 640×480。 [头部](camera_preview/head.png) · [左腕](camera_preview/left_wrist.png) · [右腕](camera_preview/right_wrist.png)
 
 ![上方为头部画面，下方依次为左腕和右腕画面](camera_preview/rgb_camera_views.jpg)
 

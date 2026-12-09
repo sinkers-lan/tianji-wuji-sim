@@ -1,0 +1,190 @@
+{
+  "L": {
+    "horizontalAperture": {
+      "type": "float",
+      "value": 86.14046478271484
+    },
+    "omni:lensdistortion:opencvPinhole:cx": {
+      "type": "float",
+      "value": 322.0392150878906
+    },
+    "omni:lensdistortion:opencvPinhole:cy": {
+      "type": "float",
+      "value": 235.79649353027344
+    },
+    "omni:lensdistortion:opencvPinhole:fx": {
+      "type": "float",
+      "value": 371.48626708984375
+    },
+    "omni:lensdistortion:opencvPinhole:fy": {
+      "type": "float",
+      "value": 371.45556640625
+    },
+    "omni:lensdistortion:opencvPinhole:imageSize": {
+      "type": "int2",
+      "value": [
+        640,
+        480
+      ]
+    },
+    "omni:lensdistortion:opencvPinhole:k1": {
+      "type": "float",
+      "value": -1.0759696960449219
+    },
+    "omni:lensdistortion:opencvPinhole:k2": {
+      "type": "float",
+      "value": 0.6332537531852722
+    },
+    "omni:lensdistortion:opencvPinhole:k3": {
+      "type": "float",
+      "value": -0.12354006618261337
+    },
+    "omni:lensdistortion:opencvPinhole:k4": {
+      "type": "float",
+      "value": -1.0545300245285034
+    },
+    "omni:lensdistortion:opencvPinhole:k5": {
+      "type": "float",
+      "value": 0.6059048175811768
+    },
+    "omni:lensdistortion:opencvPinhole:k6": {
+      "type": "float",
+      "value": -0.1130347028374672
+    },
+    "omni:lensdistortion:opencvPinhole:p1": {
+      "type": "float",
+      "value": -9.714866791910026e-06
+    },
+    "omni:lensdistortion:opencvPinhole:p2": {
+      "type": "float",
+      "value": 0.00022080937924329191
+    },
+    "verticalAperture": {
+      "type": "float",
+      "value": 64.61068725585938
+    },
+    "xformOp:transform": {
+      "type": "matrix4d",
+      "value": [
+        [
+          0.1731988174940176,
+          0.0001946741390427872,
+          0.9848868623962113,
+          0.0
+        ],
+        [
+          0.9848868799631563,
+          2.4049208587508322e-05,
+          -0.17319882533688094,
+          0.0
+        ],
+        [
+          -5.74030817944984e-05,
+          0.9999999807618074,
+          -0.00018756671092232458,
+          0.0
+        ],
+        [
+          -0.05561763747463466,
+          -0.11904520642599309,
+          0.0006764345954995976,
+          1.0000000000000002
+        ]
+      ]
+    }
+  },
+  "R": {
+    "horizontalAperture": {
+      "type": "float",
+      "value": 86.18234252929688
+    },
+    "omni:lensdistortion:opencvPinhole:cx": {
+      "type": "float",
+      "value": 319.9847106933594
+    },
+    "omni:lensdistortion:opencvPinhole:cy": {
+      "type": "float",
+      "value": 236.4691162109375
+    },
+    "omni:lensdistortion:opencvPinhole:fx": {
+      "type": "float",
+      "value": 371.3057556152344
+    },
+    "omni:lensdistortion:opencvPinhole:fy": {
+      "type": "float",
+      "value": 371.0125427246094
+    },
+    "omni:lensdistortion:opencvPinhole:imageSize": {
+      "type": "int2",
+      "value": [
+        640,
+        480
+      ]
+    },
+    "omni:lensdistortion:opencvPinhole:k1": {
+      "type": "float",
+      "value": -1.1847269535064697
+    },
+    "omni:lensdistortion:opencvPinhole:k2": {
+      "type": "float",
+      "value": 0.6752787828445435
+    },
+    "omni:lensdistortion:opencvPinhole:k3": {
+      "type": "float",
+      "value": -0.09441125392913818
+    },
+    "omni:lensdistortion:opencvPinhole:k4": {
+      "type": "float",
+      "value": -1.1642813682556152
+    },
+    "omni:lensdistortion:opencvPinhole:k5": {
+      "type": "float",
+      "value": 0.6478372812271118
+    },
+    "omni:lensdistortion:opencvPinhole:k6": {
+      "type": "float",
+      "value": -0.08334408700466156
+    },
+    "omni:lensdistortion:opencvPinhole:p1": {
+      "type": "float",
+      "value": 0.00036138869472779334
+    },
+    "omni:lensdistortion:opencvPinhole:p2": {
+      "type": "float",
+      "value": 7.654906221432611e-05
+    },
+    "verticalAperture": {
+      "type": "float",
+      "value": 64.6878433227539
+    },
+    "xformOp:transform": {
+      "type": "matrix4d",
+      "value": [
+        [
+          -0.17409746050677385,
+          0.00019468443195673891,
+          0.9847284074012816,
+          0.0
+        ],
+        [
+          0.9847284265935038,
+          2.4074699943728642e-05,
+          0.17409745914025246,
+          0.0
+        ],
+        [
+          1.0187024003238676e-05,
+          0.9999999807591902,
+          -0.00019590263848591163,
+          0.0
+        ],
+        [
+          0.055617250656398665,
+          -0.11904524333089994,
+          0.0006764347034040052,
+          1.0
+        ]
+      ]
+    }
+  }
+}

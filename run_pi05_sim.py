@@ -41,7 +41,7 @@ JOINTS = (
 POLICY_JOINT_DIRECTIONS = (1,) * 11 + (1, -1, 1, 1) * 4
 CAMERAS = (
     ("observation/image", "/Workspace/Environment/HeadRGB", (720, 1280)),
-    ("observation/right_wrist_image", "/Workspace/Robot/Link7_R/WristRGB", (480, 848)),
+    ("observation/right_wrist_image", "/Workspace/Robot/Link7_R/WristRGB", (480, 640)),
 )
 
 
