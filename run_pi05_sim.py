@@ -2,7 +2,6 @@
 
 import argparse
 import traceback
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from time import perf_counter
@@ -30,16 +29,19 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000, help="Local PI05 WebSocket port")
     parser.add_argument("--steps", type=int, default=0, help="Number of 30 Hz action ticks to apply")
-    parser.add_argument("--replan-steps", type=int, default=20, help="RTC observation interval in control ticks")
+    parser.add_argument("--no-rtc", action="store_true", help="Replan without RTC guidance")
+    parser.add_argument("--replan-ms", type=float, default=100)
+    parser.add_argument("--freeze", type=int, default=0, help="RTC prefix freeze ticks (0 = automatic)")
+    parser.add_argument("--curve", type=float, default=1, help="RTC weight exponent")
     parser.add_argument("--arm-mode", choices=ARM_MODES, default=ARM_MODES[0], help="Right-arm drive profile")
-    parser.add_argument("--no-rate-limit", action="store_true",
-                        help="Send joint targets without the arm or hand command step limits")
     parser.add_argument("--timeout", type=float, default=180, help="Inference timeout in seconds")
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--gui", action="store_true", help="Watch and rerun the rollout in one Isaac Sim window")
     args = parser.parse_args()
-    if args.steps < 0 or not 1 <= args.replan_steps < HORIZON:
-        parser.error("--steps must be nonnegative and --replan-steps must be between 1 and 49")
+    if not 34 <= args.replan_ms <= 1000 or not 0 <= args.freeze <= 8 or not 0.1 <= args.curve <= 10:
+        parser.error("Expected 34–1000 ms, freeze 0–8 and curve 0.1–10")
+    if args.steps < 0:
+        parser.error("--steps must be nonnegative")
     if not 1 <= args.port <= 65535 or not 0 < args.timeout < float("inf"):
         parser.error("--port and --timeout must specify a valid port and a positive finite timeout")
     return args
@@ -89,6 +91,14 @@ def run(app, socket, args):
     with ExitStack() as cameras:
         rgb_cameras = {}
         with Usd.EditContext(stage, stage.GetSessionLayer()):
+            from pxr import PhysxSchema
+            from sim_inference import load_control
+            loop, _ = load_control(CONTROL_HZ)
+            scene = stage.GetPrimAtPath("/Workspace/PhysicsScene")
+            if not scene:
+                raise RuntimeError("Missing workspace physics scene")
+            # One physical step per interpolated write, only in this session.
+            PhysxSchema.PhysxSceneAPI.Apply(scene).CreateTimeStepsPerSecondAttr().Set(loop.HARDWARE_HZ)
             for key, path, (height, width) in CAMERAS:
                 if not stage.GetPrimAtPath(path).IsA(UsdGeom.Camera):
                     raise RuntimeError(f"Expected an existing RGB camera at {path}")
@@ -128,23 +138,31 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
     import omni.physics.tensors as tensors
     import omni.replicator.core as rep
     from openpi_client import msgpack_numpy
-    from pi05_rtc import command_plan, handoff, rtc_observation
 
     rep.orchestrator.set_capture_on_play(False)
 
-    def step(*, capture=False):
+    def step(*, capture=False, dt=1 / CONTROL_HZ):
         if not app.is_running() or not timeline.is_playing() or context.get_stage() != stage:
             raise RuntimeError("The simulation stopped or switched stages")
         try:
             if capture:
                 for product, _ in rgb_cameras.values():
                     product.hydra_texture.set_updates_enabled(True)
-            rep.orchestrator.step(delta_time=1 / CONTROL_HZ, rt_subframes=1, pause_timeline=False,
+            rep.orchestrator.step(delta_time=dt, rt_subframes=1, pause_timeline=False,
                                   wait_for_render=capture)
         finally:
             if capture:
                 for product, _ in rgb_cameras.values():
                     product.hydra_texture.set_updates_enabled(False)
+
+    def capture_images():
+        try:
+            for product, _ in rgb_cameras.values():
+                product.hydra_texture.set_updates_enabled(True)
+            rep.orchestrator.step(delta_time=0, rt_subframes=1, pause_timeline=False, wait_for_render=True)
+        finally:
+            for product, _ in rgb_cameras.values():
+                product.hydra_texture.set_updates_enabled(False)
 
     def frames():
         images = {}
@@ -179,7 +197,6 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
         raise RuntimeError("Expected one 54-DoF Tianji/Wuji articulation")
     names = list(robot.shared_metatype.dof_names)
     controlled = [names.index(name) for name in JOINTS]
-    held = [index for index in range(len(names)) if index not in controlled]
     limits = robot.get_dof_limits()[0, controlled]
     lower, upper = limits.T
     targets = robot.get_dof_position_targets()
@@ -195,9 +212,6 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
     robot.set_dof_position_targets(targets, actors)
     step(capture=True)
 
-    applied = targets[0, controlled].copy()
-    use_rate_limit = not getattr(args, "no_rate_limit", False)
-    initial = robot.get_dof_positions()[0].copy()
     from pi05_pd import TargetVelocityEstimator, clear_arm_velocity_targets
 
     arm_indices = controlled[:7]
@@ -207,7 +221,7 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
     velocity_targets = robot.get_dof_velocity_targets().copy()
     clear_arm_velocity_targets(robot, actors, arm_indices)
     print(f"PI05_SIM_ARM_MODE {args.arm_mode} controller=tianji_public_pd "
-          f"target_velocity_filter_s={filter_seconds} command_rate_limit={use_rate_limit}", flush=True)
+          f"target_velocity_filter_s={filter_seconds}", flush=True)
     packer = msgpack_numpy.Packer()
 
     def observation():
@@ -220,7 +234,16 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
         obs.update({"observation/state": state, "prompt": args.prompt})
         return obs
 
-    def infer(obs):
+    import os
+    trace = None
+    if os.getenv("PI05_TRACE_ROOT"):
+        from pi05_trace import RolloutTrace
+        trace = RolloutTrace(os.environ["PI05_TRACE_ROOT"], JOINTS, args.prompt)
+        wrist = sim.create_rigid_body_view("/Workspace/Robot/Link7_R")
+        if wrist.count != 1:
+            raise RuntimeError("Missing right wrist body")
+
+    def infer(obs, tick, kind):
         start = perf_counter()
         socket.send(packer.pack(obs))
         reply = socket.recv(timeout=args.timeout)
@@ -231,73 +254,51 @@ def rollout(app, socket, args, context, stage, timeline, rgb_cameras):
             raise RuntimeError(f"Invalid policy action chunk: {actions.shape}")
         print(f"PI05_SIM_INFERENCE actions={actions.shape} rtc={'rtc' in obs} "
               f"latency_s={perf_counter() - start:.3f}", flush=True)
+        if trace is not None:
+            trace.chunk(tick, kind, obs, actions)
         return actions
 
     first_obs = observation()
-    actions = infer(first_obs)
-    plan = command_plan(actions, applied, lower, upper, use_rate_limit)
-    delay_ticks = 5
-    if args.steps > args.replan_steps:
-        # The JAX RTC sampler can take much longer on its first call.
-        infer(rtc_observation(first_obs, plan, 0, delay_ticks))
+    from sim_inference import run_shared, load_control
+    loop, _ = load_control(CONTROL_HZ)
+    print(f"PI05_SIM_SHARED loop={loop.__file__} hz={CONTROL_HZ} dispatch_hz={loop.HARDWARE_HZ} "
+          f"rtc={not args.no_rtc} interval_ms={args.replan_ms}", flush=True)
+    if trace is not None:
+        trace.settings.update(loop="robot-inference", dispatch_hz=loop.HARDWARE_HZ,
+                              rtc=not args.no_rtc, replan_ms=args.replan_ms,
+                              freeze=args.freeze, curve=args.curve)
 
-    anchor = 0
-    request_tick = None
-    next_observation_tick = args.replan_steps
-    pending = None
-    clipped = 0
-    handoffs = 0
-    waits = 0
+    def snapshot():
+        capture_images()
+        return observation()
+
+    def dispatch(command, dt):
+        targets[0, controlled] = command
+        velocity_targets[0, arm_indices] = velocity_estimator.update(targets[0, arm_indices], dt)
+        robot.set_dof_position_targets(targets, actors)
+        robot.set_dof_velocity_targets(velocity_targets, actors)
+        step(dt=dt)
+        if trace is not None:
+            trace.dispatch(targets[0, controlled])
+
+    def record(tick, chunk, age, raw, command):
+        if trace is not None:
+            trace.step(tick, chunk, age, raw, command, robot.get_dof_positions()[0, controlled],
+                       wrist.get_transforms()[0])
+
     roll_start = timeline.get_current_time()
-    with ThreadPoolExecutor(max_workers=1) as planner:
-        try:
-            for tick in range(args.steps):
-                age = tick - anchor
-                if pending is not None and (pending.done() or age == HORIZON):
-                    if not pending.done():
-                        # With no remaining targets, hold simulation time until
-                        # the reply arrives. Never replay stale actions.
-                        waits += 1
-                    arrival = tick - request_tick
-                    actions = handoff(plan, pending.result(), request_tick - anchor, arrival)
-                    plan = command_plan(actions, applied, lower, upper, use_rate_limit, start=arrival)
-                    anchor = request_tick
-                    pending = None
-                    age = arrival
-                    delay_ticks = max(1, arrival)
-                    handoffs += 1
-                    print(f"PI05_SIM_RTC_HANDOFF tick={tick} overlap_ticks={arrival}", flush=True)
-                if pending is None and tick >= next_observation_tick and args.steps - tick > 1:
-                    delay = min(delay_ticks, HORIZON - age - 1)
-                    obs = rtc_observation(observation(), plan, age, delay)
-                    pending = planner.submit(infer, obs)
-                    request_tick = tick
-                    next_observation_tick = tick + args.replan_steps
-
-                raw = actions[age]
-                bounded = np.clip(raw, lower, upper)
-                clipped += int(np.count_nonzero(np.abs(raw - bounded) > 1e-6))
-                applied = plan[age]
-                targets[0, controlled] = applied
-                velocity_targets[0, arm_indices] = velocity_estimator.update(
-                    targets[0, arm_indices], 1 / CONTROL_HZ)
-                robot.set_dof_position_targets(targets, actors)
-                robot.set_dof_velocity_targets(velocity_targets, actors)
-                # Finish the next observation on the physics step that reaches its pose.
-                capture = next_observation_tick <= tick + 1 < args.steps - 1
-                step(capture=capture)
-        finally:
-            clear_arm_velocity_targets(robot, actors, arm_indices)
-            if pending is not None and not pending.done():
-                socket.close()
-
-    delta = np.abs(robot.get_dof_positions()[0] - initial)
+    try:
+        stats = run_shared(args=args, limits=limits, first_obs=first_obs, observe=snapshot,
+                           measure=lambda: robot.get_dof_positions()[0, controlled],
+                           infer=infer, dispatch=dispatch, record=record, hz=CONTROL_HZ,
+                           close_pending=socket.close)
+    finally:
+        clear_arm_velocity_targets(robot, actors, arm_indices)
+        if trace is not None:
+            trace.save()
     elapsed = timeline.get_current_time() - roll_start
-    print(f"PI05_SIM_DONE ticks={args.steps} sim_time_s={elapsed:.4f} "
-          f"right_arm_delta_deg={np.rad2deg(delta[controlled[:7]].max()):.4f} "
-          f"right_hand_delta_deg={np.rad2deg(delta[controlled[7:]].max()):.4f} "
-          f"left_delta_deg={np.rad2deg(delta[held].max()):.4f} "
-          f"joint_limit_clips={clipped} rtc_handoffs={handoffs} rtc_waits={waits}", flush=True)
+    print(f"PI05_SIM_DONE ticks={stats.completed} writes={stats.writes} sim_time_s={elapsed:.4f} "
+          f"handoffs={stats.plans - 1} rtc={not args.no_rtc}", flush=True)
 
 
 def run_policy(app, args):
@@ -323,15 +324,19 @@ def run_viewer(app, args):
         nonlocal pending
         pending = True
 
-    window = ui.Window("PI05 Runner", width=265, height=157, dockPreference=ui.DockPreference.LEFT_BOTTOM)
+    window = ui.Window("PI05 Runner", width=265, height=190, dockPreference=ui.DockPreference.LEFT_BOTTOM)
     with window.frame:
         with ui.VStack(spacing=6):
             status = ui.Label("Ready to run", height=22)
             mode = ui.ComboBox(ARM_MODES.index(args.arm_mode), *ARM_MODE_LABELS, height=24)
             with ui.HStack(height=22):
-                rate_limit = ui.CheckBox(width=22)
-                rate_limit.model.set_value(not args.no_rate_limit)
-                ui.Label("Limit arm and hand command steps")
+                ui.Label("Replan (ms)")
+                interval = ui.IntDrag(min=34, max=1000)
+                interval.model.set_value(int(args.replan_ms))
+            with ui.HStack(height=22):
+                rtc_toggle = ui.CheckBox(width=22)
+                rtc_toggle.model.set_value(not args.no_rtc)
+                ui.Label("RTC guidance")
             button = ui.Button("Run again", clicked_fn=request_run, height=30)
 
     while app.is_running():
@@ -339,12 +344,14 @@ def run_viewer(app, args):
             pending = False
             button.enabled = False
             mode.enabled = False
-            rate_limit.enabled = False
+            rtc_toggle.enabled = False
             selected = mode.model.get_item_value_model().as_int
             run_args = argparse.Namespace(**{
                 **vars(args), "arm_mode": ARM_MODES[selected],
-                "no_rate_limit": not rate_limit.model.as_bool,
+                "no_rtc": not rtc_toggle.model.as_bool,
             })
+            interval.enabled = False
+            run_args.replan_ms = interval.model.as_int
             status.text = "Running from the initial scene..."
             app.update()
             try:
@@ -356,8 +363,9 @@ def run_viewer(app, args):
                 print(f"PI05_SIM_RUN_STOPPED {error}", flush=True)
             finally:
                 mode.enabled = True
-                rate_limit.enabled = True
+                rtc_toggle.enabled = True
                 button.enabled = True
+                interval.enabled = True
         app.update()
 
 
@@ -365,6 +373,8 @@ def main():
     args = parse_args()
     from isaacsim import SimulationApp
 
+    from sim_inference import load_control
+    load_control(CONTROL_HZ)
     app = None
     exit_code = 0
     try:
