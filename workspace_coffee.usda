@@ -1,0 +1,28 @@
+#usda 1.0
+(
+    defaultPrim = "Workspace"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [@coffee_start.usda@, @workspace_pi05_cameras.usda@]
+    doc = "Wuji 2.2 coffee station. Approximate RGB-D reconstruction from the 20261218 cup recording."
+)
+over "Workspace"
+{
+    def Xform "CoffeeStation"
+    {
+        double3 xformOp:translate = (0, 0, 0.75)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Machine" (
+            prepend references = @coffee_ecam23420.usdc@</Machine>
+        )
+        {
+            double3 xformOp:translate = (-0.125, 0.562, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+        def Xform "Props" (
+            prepend references = @coffee_props.usdc@</Props>
+        )
+        {
+        }
+    }
+}
