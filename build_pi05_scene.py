@@ -1,4 +1,4 @@
-"""Apply the PI05 stiffness and identified payload mass properties."""
+"""Build the payload layer and the dual Tianji joint impedance playback graph."""
 import math
 import sys
 from pathlib import Path
@@ -9,8 +9,6 @@ sys.path[:0] = [str(ROOT.parent / p) for p in (".usd-tools", ".cad-compare-deps"
 import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
-STIFFNESS = [2, 2, 2, 1.6, 1, 1, 1]  # N m / degree
-DAMPING_RATIOS = [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
 PAYLOADS = {"L": (0.783, (13.574, 4.605, 99.013)),
             "R": (0.987, (17.320, 6.692, 66.900))}
 
@@ -81,15 +79,19 @@ def main():
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1)
     layer.documentation = (
-        "PI05 stiffness and payload mass/CoM. Left arm mirrors right-arm gains. "
-        "Launch with play_pi05_scene.py for damping-ratio mapping and gravity compensation."
+        "Payloads and passive arm damping. Open workspace_pi05.usda for joint impedance."
     )
     for side, (mass, com_mm) in PAYLOADS.items():
         apply_payload(stage, side, mass, com_mm)
-        for index, stiffness in enumerate(STIFFNESS, 1):
+        for index in range(1, 8):
             prim = stage.GetPrimAtPath(f"/Workspace/Robot/Joint{index}_{side}")
             drive = UsdPhysics.DriveAPI(prim, "angular")
-            drive.GetStiffnessAttr().Set(stiffness)
+            # USD angular drives use degrees. This is solely the bounded
+            # velocity damping from section 03, excluding active joint torque.
+            drive.GetStiffnessAttr().Set(0.)
+            drive.GetDampingAttr().Set(.1)
+            drive.GetMaxForceAttr().Set(1.)
+            drive.GetTargetVelocityAttr().Set(0.)
     layer.Save()
     build_autoplay_scene()
 
@@ -101,7 +103,9 @@ def build_autoplay_scene():
     stage.SetDefaultPrim(stage.GetPrimAtPath("/Workspace"))
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1)
-    layer.documentation = "PI05 impedance scene with a built-in PhysX control graph."
+    layer.documentation = "Dual Tianji joint impedance with per-arm model gravity compensation."
+    physics = stage.GetPrimAtPath("/Workspace/PhysicsScene")
+    physics.CreateAttribute("physxScene:timeStepsPerSecond", Sdf.ValueTypeNames.UInt, custom=False).Set(120)
 
     graph = stage.DefinePrim("/Workspace/Pi05Control", "OmniGraph")
     graph.CreateAttribute("evaluator:type", Sdf.ValueTypeNames.Token).Set("execution")
@@ -119,9 +123,14 @@ def build_autoplay_scene():
     control.CreateAttribute("node:type", Sdf.ValueTypeNames.Token).Set("omni.graph.scriptnode.ScriptNode")
     control.CreateAttribute("node:typeVersion", Sdf.ValueTypeNames.Int).Set(1)
     control.CreateAttribute("inputs:execIn", Sdf.ValueTypeNames.UInt).AddConnection(pulse.GetPath())
-    control.CreateAttribute("inputs:dampingRatios", Sdf.ValueTypeNames.DoubleArray).Set(DAMPING_RATIOS)
-    control.CreateAttribute("inputs:script", Sdf.ValueTypeNames.String).Set(
-        (ROOT / "pi05_graph_controller.py").read_text(encoding="utf-8"))
+    control.CreateAttribute("inputs:jointImpedance", Sdf.ValueTypeNames.Bool).Set(True)
+    for side, name in (("L", "left"), ("R", "right")):
+        kg, com = PAYLOADS[side]
+        control.CreateAttribute(f"inputs:{name}Payload", Sdf.ValueTypeNames.DoubleArray).Set([kg, *com])
+    parts = ("tools/coffee_joint_impedance.py", "pi05_graph_controller.py")
+    script = "\n\n".join((ROOT / path).read_text(encoding="utf-8").strip() for path in parts)
+    compile(script, "Pi05Control.Impedance", "exec")
+    control.CreateAttribute("inputs:script", Sdf.ValueTypeNames.String).Set(script + "\n")
     layer.Save()
 
 

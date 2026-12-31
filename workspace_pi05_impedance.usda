@@ -1,7 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "Workspace"
-    doc = "PI05 stiffness and payload mass/CoM. Left arm mirrors right-arm gains. Launch with play_pi05_scene.py for damping-ratio mapping and gravity compensation."
+    doc = "Payloads and passive arm damping. Open workspace_pi05.usda for joint impedance."
     metersPerUnit = 1
     subLayers = [
         @workspace_measured_arms.usda@
@@ -23,37 +23,58 @@ over "Workspace"
 
         over "Joint1_L"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint2_L"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint3_L"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint4_L"
         {
-            float drive:angular:physics:stiffness = 1.6
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint5_L"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint6_L"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint7_L"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Link7_R"
@@ -66,37 +87,58 @@ over "Workspace"
 
         over "Joint1_R"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint2_R"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint3_R"
         {
-            float drive:angular:physics:stiffness = 2
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint4_R"
         {
-            float drive:angular:physics:stiffness = 1.6
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint5_R"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint6_R"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
 
         over "Joint7_R"
         {
-            float drive:angular:physics:stiffness = 1
+            float drive:angular:physics:damping = 0.1
+            float drive:angular:physics:maxForce = 1
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
         }
     }
 }

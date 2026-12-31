@@ -1,4 +1,4 @@
-"""Offline tests of the right-arm torque adapter. No Isaac Sim or vendor code."""
+"""Offline tests of the dual-arm torque adapter. No Isaac Sim or vendor code."""
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from coffee_joint_impedance import RightImpedance
+from coffee_joint_impedance import RightImpedance, DualArmImpedance
 
 
 class FakeRobot:
@@ -105,6 +105,30 @@ class OfflineImpedance(unittest.TestCase):
         ctrl = RightImpedance(self.module, self.indices)
         with self.assertRaises(ValueError):
             ctrl.install(robot, np.array([0], dtype=np.int32))
+
+    def test_dual_play_follows_live_targets_without_controlling_fingers(self):
+        names = [f"Joint{i}_{side}" for side in "LR" for i in range(1, 8)]
+        names += [f"finger_{i}" for i in range(40)]
+        np.random.default_rng(8).shuffle(names)
+        robot = FakeRobot()
+        robot.shared_metatype = SimpleNamespace(dof_names=names)
+        for field in ("velocities", "positions", "position_targets"):
+            robot.fields[field] = np.zeros((1, 54), dtype=np.float32)
+        payloads = ((.783, 13.574, 4.605, 99.013), (.987, 17.32, 6.692, 66.9))
+        control = DualArmImpedance(self.module, robot, payloads)
+        self.assertEqual(self.modes, [(0, False, False), (1, False, False)])
+        control.apply()
+        targets = robot.fields["position_targets"]
+        targets[0, [names.index("Joint1_L"), names.index("Joint1_R")]] = np.deg2rad([2, -2])
+        control.apply()
+        for i, arm in enumerate(control.arms):
+            self.assertIsNone(arm.history)
+            self.assertEqual(arm.tool[:4], payloads[i])
+            np.testing.assert_allclose(self.calls[2+i][2], [2*(-1)**i, 0, 0, 0, 0, 0, 0])
+            np.testing.assert_allclose(robot.fields["actuation_forces"][0, arm.cols],
+                                       self.gravity + self.spring + self.damping + self.wall)
+        fingers = [i for i, name in enumerate(names) if name.startswith("finger_")]
+        np.testing.assert_array_equal(robot.fields["actuation_forces"][0, fingers], 0.)
 
 
 if __name__ == "__main__":

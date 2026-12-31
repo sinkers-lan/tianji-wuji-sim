@@ -113,31 +113,6 @@ def read_commands(path, names, initial, source="action"):
     return rows, times, target
 
 
-def configure_arm(stage, robot, indices, actor):
-    # No Action Graph runs in physics-only Kit. Match the selected USD's
-    # damping profile, then refresh gravity compensation each physics step.
-    node = stage.GetPrimAtPath("/Workspace/Pi05Control/Impedance")
-
-    def vector(name):
-        value = np.asarray(node.GetAttribute("inputs:" + name).Get())
-        if value.shape != (7,) or not np.isfinite(value).all():
-            raise ValueError(f"Invalid arm drive input {name}")
-        return value
-
-    damping = robot.get_dof_dampings().copy()
-    if node.HasAttribute("inputs:dampingParameters"):
-        profile = "tianji_public_pd"
-        kd = 1.5 * (1 + vector("dampingParameters")) * vector("torqueMax") / np.deg2rad(vector("velocityMaxDeg"))
-        damping[0, indices] = np.tile(kd, 2)
-    else:
-        profile = "inertia"
-        inertia = 1 / np.diag(np.linalg.inv(robot.get_generalized_mass_matrices()[0]))[indices]
-        stiffness = robot.get_dof_stiffnesses()[0, indices]
-        damping[0, indices] = 2 * np.tile(vector("dampingRatios"), 2) * np.sqrt(stiffness * inertia)
-    robot.set_dof_dampings(damping, actor)
-    return profile
-
-
 def compact_buffers(api):
     # Scratch allocation only. Check PhysX logs for overflow before using results.
     capacities = dict(HeapCapacity=16777216, TempBufferCapacity=4194304, MaxRigidContactCount=65536,
@@ -150,6 +125,7 @@ def compact_buffers(api):
 
 
 def replay(args):
+    from coffee_joint_impedance import DualArmImpedance, installed_joint_force, load_joint_force
     import omni.physics.tensors as tensors
     import omni.physx as px
     from pxr import PhysxSchema, Usd, UsdGeom, UsdUtils
@@ -164,8 +140,17 @@ def replay(args):
     if args.compact_buffers:
         compact_buffers(scene)
     hz = scene.GetTimeStepsPerSecondAttr().Get()
-    if not hz or hz % 30:
-        raise ValueError("Scene physics frequency must be a multiple of 30 Hz")
+    if not hz or hz < 120 or hz % 30:
+        raise ValueError("Use a joint impedance scene at 120 Hz or a higher multiple of 30 Hz")
+    node = stage.GetPrimAtPath("/Workspace/Pi05Control/Impedance")
+    if not node or not node.GetAttribute("inputs:jointImpedance").Get():
+        raise ValueError("Expected the dual-arm joint impedance USD")
+    payloads = [node.GetAttribute("inputs:" + side + "Payload").Get() for side in ("left", "right")]
+    module = load_joint_force(args.tianji_impedance) if args.tianji_impedance else installed_joint_force()
+    if args.rollout:
+        session = json.loads((args.rollout / "session.json").read_text(encoding="utf-8"))
+        if session.get("arm_mode") != "joint_impedance":
+            raise ValueError("Expected a joint_impedance rollout")
     substeps = hz // 30
     mesh = stage.GetPrimAtPath(PROPS + "PaperTrial")
     soft = bool(mesh and mesh.IsActive())
@@ -189,7 +174,9 @@ def replay(args):
         names = list(robot.shared_metatype.dof_names)
         actor = np.array([0], dtype=np.int32)
         indices = [names.index(n) for n in ARMS]
-        profile = configure_arm(stage, robot, indices, actor)
+        # The physics-only Kit has no graph ticks. Use the graph's exact controller.
+        control = DualArmImpedance(module, robot, payloads)
+        profile = "tianji_joint_impedance"
         initial = robot.get_dof_position_targets()[0].copy()
         extra = {}
         if args.rollout:
@@ -228,25 +215,14 @@ def replay(args):
             raise ValueError("Unexpected Wuji MIT_V2 drive settings")
         if not args.recorded_hand and not (np.allclose(kp[fingers], 1) and np.allclose(kd[fingers], .03)):
             raise ValueError("Unexpected default Wuji gains")
-        ff = np.zeros_like(robot.get_gravity_compensation_forces())
         tick = 1
 
-        impedance = None
-
-        def advance(ref=None):
+        def advance():
             nonlocal tick
-            g = robot.get_gravity_compensation_forces()[0].copy()
-            ff[0, indices] = g[indices]
-            if impedance is not None:
-                # The external torque includes section 03 gravity. Replace, never
-                # add to, the right arm's original PhysX gravity compensation.
-                ff[0, indices[7:]] = impedance.step(
-                    robot.get_dof_positions()[0], robot.get_dof_velocities()[0], ref)
-            robot.set_dof_actuation_forces(ff, actor)
+            control.apply()
             physics.simulate(1 / hz, tick / hz)
             physics.fetch_results()
             tick += 1
-            return g
 
         for _ in range(18 * substeps - 1):
             advance()
@@ -256,19 +232,9 @@ def replay(args):
             robot.set_dof_velocities(np.zeros_like(pose[None, :]), actor)
             extra.update(initial_rad=robot.get_dof_positions()[0].copy())
             print("HAND", extra["hand_profile"], "Kp", kp[names.index(RIGHT_HAND[0])], flush=True)
-        if args.tianji_impedance:
-            from coffee_joint_impedance import RightImpedance, load_joint_force
-            session = json.loads((args.rollout / "session.json").read_text(encoding="utf-8"))
-            if session.get("arm_mode") != "joint_impedance":
-                raise ValueError("Expected a joint_impedance rollout")
-            impedance = RightImpedance(load_joint_force(args.tianji_impedance), indices[7:])
-            impedance.install(robot, actor)
-            extra["scene_profile"] = profile
-            profile = "tianji_joint_impedance"
-            kp = robot.get_dof_stiffnesses()[0].copy()
-            kd = robot.get_dof_dampings()[0].copy()
-            limits = robot.get_dof_max_forces()[0].copy()
-            print("ARM", profile, "implicit friction", impedance.implicit, "tool", impedance.tool, flush=True)
+        # Reset both velocity histories at the start of the recorded interval.
+        control = DualArmImpedance(module, robot, payloads, record=True)
+        print("ARM", profile, "tools", [arm.tool for arm in control.arms], flush=True)
         print("REPLAY", args.source, count, hz, profile, "surface" if soft else "rigid", flush=True)
         joints, velocities, projected, gravity, objects = [], [], [], [], []
         # Record in world coordinates after fetch_results, before baking disables physics.
@@ -280,11 +246,12 @@ def replay(args):
                 if step == 0 or args.rollout:
                     k = frame * substeps + step
                     robot.set_dof_position_targets(step_targets[k:k + 1], actor)
-                g = advance(step_targets[frame * substeps + step] if impedance is not None else None)
-                gravity.append(ff[0].copy())
-                if impedance is not None:
-                    gravity[-1][indices[7:]] = impedance.history["gravity"][-1]
-                    extra.setdefault("arm_physx_gravity_nm", []).append(g[indices[7:]])
+                g = robot.get_gravity_compensation_forces()[0, indices[7:]].copy()
+                extra.setdefault("arm_physx_gravity_nm", []).append(g)
+                advance()
+                gravity.append(np.zeros(len(names)))
+                for arm in control.arms:
+                    gravity[-1][arm.cols] = arm.history["gravity"][-1]
                 joints.append(robot.get_dof_positions()[0].copy())
                 velocities.append(robot.get_dof_velocities()[0].copy())
                 projected.append(robot.get_dof_projected_joint_forces()[0].copy())
@@ -308,11 +275,10 @@ def replay(args):
         # measured projected joint forces. Neither measures cup pressure.
         error = step_targets - q
         drive = np.clip(kp * error + kd * (velocity_ref - dq), -limits, limits)
-        if impedance is not None:
-            extra.update(impedance.outputs())
-            # Estimate of external effort plus any implicit friction. Keep the
-            # original algorithm output and projected solver forces separately.
-            extra["arm_applied_estimate_nm"] = extra["arm_external_nm"] + drive[:, indices[7:]]
+        for prefix, arm in zip(("left_", ""), control.arms):
+            log = arm.outputs()
+            log["arm_applied_estimate_nm"] = log["arm_external_nm"] + drive[:, arm.cols]
+            extra.update({prefix + key: value for key, value in log.items()})
         props_out = dict(paper_xyz=objects, triangles=triangles) if soft else dict(poses=objects)
         if history is not None:
             props_out["paper_substeps"] = np.asarray(history)
@@ -345,7 +311,7 @@ def main():
     parser.add_argument("--recorded-hand", action="store_true",
                         help="Apply right-hand gains and torque limits read back for this rollout")
     parser.add_argument("--tianji-impedance", type=Path, metavar="DIR",
-                        help="Use a trusted section 03 JointForce Python directory for the right arm")
+                        help="Override the installed section 03 source directory for both arms")
     parser.add_argument("--source", choices=("action", "state", "arm-action"), default="action")
     parser.add_argument("--frames", type=int)
     parser.add_argument("--paper-substeps", action="store_true",
@@ -354,8 +320,6 @@ def main():
     args = parser.parse_args()
     if args.recorded_hand and not args.rollout:
         parser.error("--recorded-hand requires --rollout")
-    if args.tianji_impedance and not args.rollout:
-        parser.error("--tianji-impedance requires --rollout")
     if args.rollout and args.source != "action":
         parser.error("--rollout replays commands only")
     if args.output.exists() or (args.frames is not None and args.frames < 1):

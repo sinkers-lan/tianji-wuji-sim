@@ -1,6 +1,6 @@
 # Wuji Hand 2.2 咖啡场景
 
-在 Isaac Sim 中打开 `workspace_coffee.usda`。它继承 `workspace_pi05_cameras.usda` 的桌面、双臂、双手、相机和重力补偿控制。播放时沿用原场景的 ScriptNode，打开前请确认场景来源可信。无需启动策略服务或连接真机。
+在 Isaac Sim 中打开 `workspace_coffee.usda` 或柔性纸杯入口 `workspace_coffee_paper_contact.usda`，点 **Play** 即可启用双臂普通关节阻抗。新机器需先按[控制说明](README.md#控制与来源)安装天机离线模块。请仅在信任场景时允许 ScriptNode 执行。播放只运行物理和控制，不会自动启动推理、轨迹回放或连接实机。
 
 ![出液口处于高位的咖啡机](coffee_preview/Detail.png)
 
@@ -115,11 +115,11 @@ python tools/coffee_trajectory.py --scene workspace_coffee.usda \
 
 第一步计算物理响应，第二步在安装了 NumPy 和 OpenUSD 的环境中烘焙为可拖时间轴的动画。省略 `--frames` 可运行全部有效帧。输入需要同目录的 `manifest.json`，输出须使用新文件名。仓库默认场景使用刚性杯。柔性实验需将第一步的场景换为单独的薄壳场景，杯壁网格路径为 `/Workspace/CoffeeStation/Props/PaperTrial`。导出时用同样安装关系的基础场景，杯壁顶点逐帧写入，柔性实验的导出动画中杯盖保持静止。
 
-每个 30 Hz 指令保持到下一拍。每个物理子步都由 PhysX 用关节目标与当前仿真状态求解驱动力矩。手指沿用 [wuji-sim 的 MIT_V2 设置](https://github.com/wuji-technology/wuji-sim/blob/af850cabfcd1b4e84b259d8930783c992263607a/README.md#L102-L118)，刚度 1 N·m/rad，阻尼 0.03 N·m·s/rad，目标速度与前馈力矩为零。手臂每个物理步更新重力补偿，阻尼按所选 USD 的参数计算。该工具保持场景初始目标速度，不使用在线策略 Runner 的速度估算。
+使用 30 Hz 对齐数据时，每条目标保持 4 个物理步。双臂与直接点 Play 共用同一个 120 Hz 控制器。手指沿用 [wuji-sim 的 MIT_V2 设置](https://github.com/wuji-technology/wuji-sim/blob/af850cabfcd1b4e84b259d8930783c992263607a/README.md#L102-L118)，默认刚度 1 N·m/rad，阻尼 0.03 N·m·s/rad，目标速度与前馈力矩为零。
 
 - `--source action` 默认回放右臂与右手的指令。对照组 `arm-action` 只把右手换为实测角，`state` 则将右侧全部换为实测角。
 - `command_time` 是下发时刻，`sample_time` 是该拍结束时刻，`substep_time` 是每个物理步结束时刻。动画中的 `time` 从第一帧求解结果开始计时。
-- `targets_rad` 是实际提交的目标，`q_rad` 是每拍末实测的仿真关节角。`q_substeps`、`dq_substeps` 和 `gravity_nm` 保存每个物理步的角度、角速度和前馈补偿。`pd_estimate_nm` 是用步末状态估算的驱动力矩，`projected_nm` 是 PhysX 关节反力沿关节轴的投影。两者均不能直接读作指尖接触力。
+- `targets_rad` 是实际提交的目标，`q_rad` 是每拍末实测的仿真关节角。`q_substeps`、`dq_substeps` 和 `gravity_nm` 保存每个物理步的角度、角速度和前馈补偿。`pd_estimate_nm` 保存步末的驱动力矩估计，手臂部分只包含基础速度阻尼。右臂完整估计见 `arm_applied_estimate_nm`。`projected_nm` 是 PhysX 关节反力沿关节轴的投影。这些量均不能直接读作指尖接触力。
 - `--compact-buffers` 只缩小本次会话的临时 GPU 缓冲区。运行后检查 PhysX 日志，若发生溢出或内存分配失败，请弃用该结果。
 
 在 27 mm 托盘、高位出液口及旧版手臂惯量阻尼场景中，分别跑了 450 拍。柔性杯采用 120 Hz 物理步，刚性杯采用原场景的 60 Hz 物理步。以下各列分别在同一杯型内对比。短径取杯身中部同一圈对置顶点距离的最小值，未挤压时约 68.2 mm。力矩取第 225 至 284 拍内右手食指根部屈伸轴投影力矩的绝对值均值。
@@ -154,29 +154,27 @@ python tools/coffee_rollout_compare.py --rollout "$RUN" \
 - 每个物理步开始时取迄今最新的已发指令。若下发频率高于物理频率，可能略过两步之间的中间指令。`hardware_times` 是原始指令时刻，`hardware_rows` 和 `substep_targets_rad` 是每步选用的行号和实际输入。`targets_rad` 在此模式下仅保留每个 30 Hz 输出帧第一步的目标。
 - 比较工具按主机单调时钟将仿真步末值插到 SDK 反馈接收时刻，排除连续重复帧和无重叠区间。主指标为 `projected_nm` 相对实机 `effort_nm` 的均方根误差。另列出仿真角度误差及步末 PD 估算误差。实机反馈是关节净力矩估计，接收时间也包含通信延迟。不能从误差直接推断杯壁接触力。
 
-### 右臂普通关节阻抗回放
+### 双臂普通关节阻抗回放
 
-`--tianji-impedance DIR` 仅用于右臂 `arm_mode=joint_impedance` 的离线录制。DIR 指向可信的《天机机械臂算法资料》第三部分 Python 源码目录，内含 `joint_force.py`、`joint_law.py`、`dynamics.py`、`modal.py`、`default_damp.py` 和 `post_joint.py`。这些外部模块需单独提供。此参数只影响该次回放，直接在 Isaac Sim 中打开 USD 仍沿用原场景控制。
+回放默认使用已安装的天机离线模块，也可用 `--tianji-impedance DIR` 指向可信的第三部分源码目录。右手任务的 `--rollout` 记录须为 `arm_mode=joint_impedance`。左臂保持初始目标，两臂各自使用仿真反馈计算力矩。
 
-以下两次都使用同一份记录的手指参数。示例使用仓库内的 37 mm 托盘场景，物理频率为 120 Hz，需要至少 15 秒的连续记录。此前五条取杯轨迹对照使用了单独的 41 mm 托盘实验场景，复核那组结果时应将两次回放的 `SCENE` 都指向原实验文件。比较工具需要 NumPy 和 OpenUSD，也可用 `--model flange_model.json` 代替 `--scene`，读取预先导出的同一场景运动学数据。
+下面用 37 mm 托盘场景回放 15 秒。比较时用已保存的同一场景和同一条录制的回放文件作为基准。此前五条取杯轨迹对照使用了单独的 41 mm 托盘实验场景，复核那组结果时须使用对应的场景文件。比较工具需要 NumPy 和 OpenUSD，也可用 `--model flange_model.json` 代替 `--scene`，读取预先导出的同一场景运动学数据。
 
 ```bash
 RUN=/path/to/inference_session
 SCENE=workspace_coffee_paper_contact.usda
-FORCE=/path/to/03_joint_force
 OUT=$(mktemp -d)
-ARGS=(--rollout "$RUN" --scene "$SCENE" --frames 450 --paper-substeps --recorded-hand)
-~/isaacsim-6.0.0/python.sh tools/coffee_action_replay.py "${ARGS[@]}" \
-    --output "$OUT/old.npz"
-~/isaacsim-6.0.0/python.sh tools/coffee_action_replay.py "${ARGS[@]}" \
-    --tianji-impedance "$FORCE" --output "$OUT/new.npz"
+~/isaacsim-6.0.0/python.sh tools/coffee_action_replay.py \
+    --rollout "$RUN" --scene "$SCENE" --frames 450 --paper-substeps --recorded-hand \
+    --output "$OUT/new.npz"
+# 可选，已有历史对照数据时使用
 python tools/coffee_flange_metrics.py --scene "$SCENE" --rollout "$RUN" \
-    --baseline "$OUT/old.npz" --candidate "$OUT/new.npz"
+    --baseline /path/to/previous.npz --candidate "$OUT/new.npz"
 ```
 
-- `JointForce(arm=1, pd=False, feedforward=False)` 使用资料的稳态 IMP 增益及 0.987 kg 右侧工具参数。每个物理步读取仿真关节角和角速度，转换为度、度每秒，用该步开始时最近的硬件目标近似内部参考。资料未提供控制器内部的轨迹插补。
-- 右臂关闭原位置驱动和原重力前馈。基础速度阻尼单独交给 PhysX 隐式求解，系数为 0.1 N·m/(°/s)，单独限幅 ±1 N·m。该上限仅适用于基础速度阻尼。重力、弹簧、耦合阻尼与软限位仍由第三部分计算。左侧和手指的驱动不受这项替换影响。
-- `arm_torque_nm` 记录原算法在步首的完整输出，`arm_external_nm` 为扣除基础速度阻尼后的外加力矩，`arm_applied_estimate_nm` 为外加力矩与步末估算阻尼之和。记录还包括 `arm_q_deg`、`arm_qd_deg_s`、`arm_qref_deg`、`arm_gravity_nm` 和 `arm_physx_gravity_nm`。两组重力值仅用于对照。
+- `JointForce` 分别使用左右臂的动力学模型、场景负载和资料中的稳态 IMP 增益。每个物理步读取仿真关节角和角速度，转换为度、度每秒，用该步开始时最近的硬件目标近似内部参考。资料未提供控制器内部的轨迹插补。
+- 基础速度阻尼由 PhysX 隐式求解，系数为 0.1 N·m/(°/s)，单独限幅 ±1 N·m。重力、弹簧、耦合阻尼和软限位由第三部分计算。
+- `arm_torque_nm` 记录右臂算法在步首的完整输出，`arm_external_nm` 为扣除基础速度阻尼后的外加力矩，`arm_applied_estimate_nm` 为外加力矩与步末估算阻尼之和。左臂对应字段以 `left_arm_` 开头。另存右臂 `arm_physx_gravity_nm` 仅供对照，不叠加到驱动上。
 - 比较工具校验初始关节角、原指令行号、每步目标和右手控制参数一致。将实机编码器反馈按时间戳插值到步末，不拟合时间偏移。按同一模型把七轴角度换算到 Link7_R 局部点 (0, −95, 0) mm。位置指标为三维距离的均方根，朝向指标为相对旋转角的均方根。该方法不能检验两侧共用的安装标定偏差。
 
 ### 既有回放包与实测角动画
