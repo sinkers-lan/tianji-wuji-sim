@@ -4,16 +4,5 @@
     metersPerUnit = 1
     upAxis = "Z"
     subLayers = [@workspace_coffee.usda@]
-    doc = "Coffee camera comparison. HeadRGB only, +0.45737 degrees about local X at fixed optical center."
+    doc = "Compatibility entry. The coffee scene already includes the +0.46 degree HeadRGB pitch."
 )
-
-over "Workspace"
-{
-    over "Environment"
-    {
-        over "HeadRGB"
-        {
-            quatd xformOp:orient = (0.8853768982414215, 0.46487362814577593, 0.00023085814815239006, -0.000452348867367479)
-        }
-    }
-}

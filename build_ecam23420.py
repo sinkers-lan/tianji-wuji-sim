@@ -4,10 +4,10 @@ Millimetres in the construction functions. Keep the recorded machine datum
 on the table. The revised tray lip extends 14 mm towards the operator. No proprietary mesh, decals or image maps.
 Requires OpenUSD and build_coffee.py from this directory.
 """
-from math import cos, sin, pi, radians, sqrt
+from math import atan, cos, degrees, sin, pi, radians, sqrt
 from pxr import Gf, Usd, UsdGeom, UsdPhysics
 import build_coffee as g
-from build_coffee import box, group, lathe, rings, mesh
+from build_coffee import TRAY_HEIGHT, box, group, lathe, rings, mesh
 
 MAT = {
     'Pearl': ('c3c5c6', .33, .46), 'SatinSilver': ('aeafb2', .29, .53),
@@ -23,8 +23,24 @@ FRONT = (90, 0, 0)
 TRAY_FRONT = -14.
 TRAY_BACK = 120.
 TRAY_BOW = 14.6
+# Recording: the adjustable outlet is at its upper stop. Measure from
+# the tray support plane to the lowest point of either nozzle, in mm.
+SPOUT_CLEARANCE = 142.
+SPOUT_TIP_Z = 151.6
+SPOUT_OFFSET = (0, 0, TRAY_HEIGHT + SPOUT_CLEARANCE - SPOUT_TIP_Z)
+# Front profile and longitudinal side profile are independent.
+SETBACK_100 = 6.
+FRONT_RADIUS = 4.
+DECK_RADIUS = 10.
+# Coordinates relative to the machine datum. Estimate from an oblique photo.
+SIDE_MID_Y = 250.
+SIDE_SPAN = 150.
+SIDE_INSET = 5.5
+WAND_X = -94
 # Height and depth of the facade, from the grate up to the console.
-FACADE = [(27.4,116),(29,115),(43,109),(66,102),(88,96),(109,92.8),
+# Keep the door seam fixed while shortening the part over the drawer.
+FACADE = [(TRAY_HEIGHT+.4,116),(TRAY_HEIGHT+2,115),(TRAY_HEIGHT+16,109),
+          (72,102),(91,96),(109,92.8),
           (114,92.4),(133,90.6),(156,88.9),(181,88.3),(209,88),(212.5,88.3)]
 
 
@@ -32,21 +48,114 @@ def panel(path, xyz, width, height, depth, mat, radius=1):
     box(path, xyz, (width, height, depth), mat, radius, FRONT)
 
 
-def loop(xmin, xmax, ymin, ymax, radius, n=6):
+def loop(xmin, xmax, ymin, ymax, radius, n=6, front_radii=None):
     r = min(radius, (xmax-xmin)*.4999, (ymax-ymin)*.4999)
+    left, right = front_radii or (r, r)
     result = []
-    for i, (x, y) in enumerate(((xmax-r, ymax-r), (xmin+r, ymax-r),
-                                (xmin+r, ymin+r), (xmax-r, ymin+r))):
+    for i, (x, y, rad) in enumerate(((xmax-r, ymax-r, r), (xmin+r, ymax-r, r),
+                                     (xmin+left, ymin+left, left),
+                                     (xmax-right, ymin+right, right))):
         for j in range(n+1):
             t = (i + j/n)*pi/2
-            result.append((x+r*cos(t), y+r*sin(t)))
+            result.append((x+rad*cos(t), y+rad*sin(t)))
     return result
 
 
-def loft(path, sections, material, radius=3):
-    # Each section specifies z, left, right, front and back.
-    rings(path, [[(x,y,z) for x,y in loop(l,r,f,b,radius)]
-                 for z,l,r,f,b in sections], material, (0,0,0))
+def setback(x, z=302):
+    # Taper the less certain lower front to meet the existing tray at y=120.
+    foot = FACADE[0][0]
+    t = max(0., min(1., (z-foot)/(114.-foot)))
+    return SETBACK_100*(x/100.)**2*(.16+.84*t*t*(3-2*t))
+
+
+def tangent(x):
+    return (0, 0, degrees(atan(2*SETBACK_100*x/100**2)))
+
+
+def side_inset(y):
+    """Distance inward from each 119 mm side plane, greatest at the ends."""
+    return SIDE_INSET * ((y - SIDE_MID_Y) / SIDE_SPAN)**2
+
+
+def side_x(x, y):
+    # Only affect the outer shell. Preserve the dispenser and door seams.
+    weight = max(0., min(1., (abs(x) - 94.) / 17.))
+    return x - (1 if x > 0 else -1) * weight * side_inset(y)
+
+
+def side_edge(a, b, subdivisions):
+    """Interior samples along one side. Include the widest cross-section."""
+    x, y0 = a
+    y1 = b[1]
+    if abs(x) < 94.:
+        return []
+    mid = SIDE_MID_Y if min(y0,y1) < SIDE_MID_Y < max(y0,y1) else (y0+y1)/2
+    interior = range(1,subdivisions)
+    return ([(x, y0+(mid-y0)*i/subdivisions) for i in interior] + [(x, mid)] +
+            [(x, mid+(y1-mid)*i/subdivisions) for i in interior])
+
+
+def loft(path, sections, material, radius=3, hit=False, front_radii=None,
+         *, sides=False, bowed_front=True):
+    """Build horizontal rings sampling both the face and the long side walls.
+
+    Entries are z, left, right, front, rear and optional bevel inset in mm.
+    Sample in machine coordinates so the door seams share the same curve.
+    """
+    layers = []
+    corners = (6 if hit else 12) if front_radii else (3 if hit else 6)
+    n = 2*(corners+1)
+    depth = max(section[4]-section[3] for section in sections)
+    steps = max(1, round(depth/(30 if hit else 16)))
+    for z,l,r,f,b,*extra in sections:
+        inset = extra[0] if extra else 0.
+        radii = tuple(v-inset for v in front_radii) if front_radii else None
+        outline = loop(l+inset,r-inset,f+inset,b-inset,radius-inset,corners,radii)
+        rear, left, right = outline[:n], outline[n:n+corners+1], outline[n+corners+1:]
+        # Even at the widest section the surface passes through the centre.
+        cuts = (20 if hit else 48) if bowed_front else 1
+        edge = [(left[-1][0]+(right[0][0]-left[-1][0])*i/cuts, f+inset)
+                for i in range(1,cuts)]
+        front = [(x,y+setback(x,z) if bowed_front else y) for x,y in left+edge+right]
+        if sides:
+            outline = (rear + side_edge(rear[-1],front[0],steps) +
+                       front + side_edge(front[-1],rear[0],steps))
+            layers.append([(side_x(x,y),y,z) for x,y in outline])
+        else:
+            layers.append([(x,y,z) for x,y in rear+front])
+    rings(path,layers,material,(0,0,0),hit=hit)
+
+
+def case_box(path, xyz, size, material, radius):
+    """Bevelled casing or tank section following the same long arc."""
+    x,y,z = xyz
+    w,d,h = size
+    bevel = min(1.8, radius*.7, h*.3)
+    sections = [(z+dz,x-w/2,x+w/2,y-d/2,y+d/2,inset) for dz,inset in
+                ((-h/2,bevel),(-h/2+bevel,0),(h/2-bevel,0),(h/2,bevel))]
+    loft(path,sections,material,radius,sides=True,bowed_front=False)
+
+
+def side_detail(path, xyz, size, material, radius):
+    # Narrow grilles and handle trim remain rigid, tangent to the side wall.
+    x,y,z = xyz
+    slope = 2 * SIDE_INSET * (y-SIDE_MID_Y) / SIDE_SPAN**2
+    angle = degrees(atan(slope)) * (1 if x>0 else -1)
+    box(path,(side_x(x,y),y,z),size,material,radius,(0,90,angle))
+
+
+def curved_plate(path, front, rear, width, z, height, material, radius, hit=False,
+                 front_radius=FRONT_RADIUS, *, sides=False):
+    """Keep the deck level and the rear edge straight against the hopper."""
+    bevel = min(1.8, radius*.7, height*.3)
+    low, high = z-height/2, z+height/2
+    sections = [(h,-width/2,width/2,front,rear,inset) for h,inset in
+                [(low,bevel),(low+bevel,0),(high-bevel,0),(high,bevel)]]
+    loft(path,sections,material,radius,hit,(front_radius,front_radius),sides=sides)
+
+
+def crown(path, hit=False):
+    curved_plate(path,89.3,405.3,238,314,12,None if hit else 'Pearl',6,hit,sides=True)
 
 
 def ellipse(path, xyz, rx, ry, depth, mat, angles=None):
@@ -234,9 +343,9 @@ def hopper(p):
 
 def casework(root):
     p=group(root+'/Enclosure')
-    box(p+'/Shell',(0,263,164),(237.2,284,296),'Graphite',8)
-    box(p+'/Toe',(0,271,15),(236,262,26),'Trim',5)
-    box(p+'/RearService',(0,404,115),(234,24,214),'Trim',8)
+    case_box(p+'/Shell',(0,263,164),(237.2,284,296),'Graphite',8)
+    case_box(p+'/Toe',(0,271,15),(236,262,26),'Trim',5)
+    case_box(p+'/RearService',(0,404,115),(234,24,214),'Trim',8)
     box(p+'/RearFeet',(0,370,5),(207,78,10),'Black',4)
     box(p+'/FrontFeet',(0,159,4),(190,52,8),'Black',4)
     for i in range(5):
@@ -253,41 +362,51 @@ def casework(root):
             loft(p+'/WasteDrawer',sections[:6]+[(113.6,a,b,92.4,138)],'SatinSilver',1)
             loft(p+'/BrewDoor',sections[6:],'Pearl',1)
         else:
-            loft(p+('/WaterDoor' if k==2 else '/SideWing'),sections,'Pearl',2.5)
+            outer = (2.5,FRONT_RADIUS) if k==2 else (FRONT_RADIUS,2.5)
+            loft(p+('/WaterDoor' if k==2 else '/SideWing'),sections,'Pearl',2.5,
+                 front_radii=outer,sides=True)
     loft(p+'/Lintel',[(213.25,-119,119,88.3,138),(215,-119,119,88,138),
-                       (300,-119,119,89,138),(310,-119,119,90,138)],'Pearl',3)
-    box(p+'/ShadowGap',(0,103,213),(235,28,2),'Trim',1)
-    box(p+'/WaterTank',(116,257,119.9),(6,238,184.7),'Tank',2.4)
-    box(p+'/TankSill',(118.3,259,206),(1.85,239,3),'Edge',.8)
-    box(p+'/PullSlot',(119.03,134,106),(92,15,.48),'Hole',6.5,(0,90,0))
-    box(p+'/PullTrim',(119.34,140.5,106),(90,1.3,.4),'Trim',.45,(0,90,0))
+                       (300,-119,119,89,138),(310,-119,119,90,138)],'Pearl',3,
+         front_radii=(FRONT_RADIUS,FRONT_RADIUS),sides=True)
+    curved_plate(p+'/ShadowGap',89,117,235,213,2,'Trim',1,
+                 front_radius=FRONT_RADIUS-1.5,sides=True)
+    # Keep the tank lip slightly proud of both the tank and the dark shell.
+    case_box(p+'/WaterTank',(115.925,257,119.9),(5.85,238,184.7),'Tank',2.4)
+    case_box(p+'/TankSill',(118.075,259,206),(1.85,239,3),'Edge',.8)
+    side_detail(p+'/PullSlot',(119.03,134,106),(92,15,.48),'Hole',6.5)
+    side_detail(p+'/PullTrim',(119.34,140.5,106),(90,1.3,.4),'Trim',.45)
     for side in (-1,1):
         name='R' if side>0 else 'L'
         for i in range(23):
             y=161+i*10.22
-            box(p+f'/Grille{name}{i}',(side*118.84,y,270),(40,4.7,.26),'Edge',2.3,(0,90,0))
-            box(p+f'/Slit{name}{i}',(side*119,y,270),(38.6,3.55,.25),'Hole',1.72,(0,90,0))
-        box(p+'/BaseTrim'+name,(side*118,163,14),(1.65,67,25),'Graphite')
-    box(p+'/ApronExtension',(0,130,13.5),(237,25,25),'SatinSilver',2)
-    panel(p+'/BadgeFrame',(87.8,88,282.8),44,12.6,2.6,'Mirror',6)
-    panel(p+'/BadgeEdge',(87.8,86.6,282.8),42,10.6,.65,'Letters',5)
-    panel(p+'/Badge',(87.8,86.13,282.8),40.6,9.4,.58,'Frame',4.6)
-    label(p+'/Brand','DeLonghi',(87.8,85.75,283.3),5.58,32.1,.74,'Letters')
+            side_detail(p+f'/Grille{name}{i}',(side*118.71,y,270),(40,4.7,.26),'Edge',2.3)
+            side_detail(p+f'/Slit{name}{i}',(side*118.87,y,270),(38.6,3.55,.25),'Hole',1.72)
+        case_box(p+'/BaseTrim'+name,(side*118,163,14),(1.65,67,25),'Graphite',.55)
+    case_box(p+'/ApronExtension',(0,130,TRAY_HEIGHT/2),(237,25,TRAY_HEIGHT-2),'SatinSilver',2)
+    # Rigid badge tangent to the shell. Seat its edges slightly into the face.
+    badge=group(p+'/Emblem',(87.8,88.28+setback(87.8),282.8),tangent(87.8))
+    panel(badge+'/BadgeFrame',(0,0,0),44,12.6,2.6,'Mirror',6)
+    panel(badge+'/BadgeEdge',(0,-1.4,0),42,10.6,.65,'Letters',5)
+    panel(badge+'/Badge',(0,-1.87,0),40.6,9.4,.58,'Frame',4.6)
+    label(badge+'/Brand','DeLonghi',(0,-2.25,.5),5.58,32.1,.74,'Letters')
     # Raised hopper behind the perforated front cup warmer.
-    box(p+'/Crown',(0,247.3,314),(238,316,12),'Pearl',6)
-    box(p+'/DeckInset',(0,167,320),(209,132,2),'Trim',6)
-    box(p+'/Deck',(0,167,321.2),(207,130,2),'Inox',5)
+    crown(p+'/Crown')
+    curved_plate(p+'/DeckInset',101,233,209,320,2,'Trim',6,front_radius=DECK_RADIUS+1)
+    curved_plate(p+'/Deck',102,232,207,321.2,2,'Inox',5,front_radius=DECK_RADIUS)
     for i in range(9):
         for j in range(7):
             x,y=(i-4)*22.8,114+17.5*j
+            # Compress the pattern towards the fixed rear edge.
+            y += setback(x)*(232-y)/(232-102)
             cyl(p+f'/Dimple_{i}_{j}',(x,y,322.22),1.9,.19,'Frame')
             cyl(p+f'/Perforation_{i}_{j}',(x,y,322.35),1.31,.16,'Trim')
     hopper(p)
 
 
 def steam(root):
-    p=group(root+'/Cappuccino',(-94,65,0))
-    valve=group(p+'/Tap',(-4,23,284))
+    p=group(root+'/Cappuccino',(WAND_X,65,0))
+    tap_x=WAND_X-4
+    valve=group(p+'/Tap',(-4,23.8+setback(tap_x),284),tangent(tap_x))
     for name,r,d,y,mat in [('Stop',9.5,1.45,-.65,'Trim'),('Barrel',7.8,23,-12.7,'Mirror'),
                            ('End',7.6,2,-24,'Inox')]:
         cyl(valve+'/'+name,(0,y,0),r,d,mat,'Y')
@@ -295,8 +414,11 @@ def steam(root):
     label(valve+'/Zero','0',(0,-.84,20),3,2,.3,'Letters')
     mark=group(valve+'/Mark',(0,-.8,0))
     ink(mark+'/Scale',[arc(0,0,15,100,171),[(-14,6),(-14.8,2.4),(-12,5)]],.42,'Letters')
-    cyl(p+'/Pivot',(0,13,246),7.4,35,'SatinSilver','Y')
-    cyl(p+'/Gasket',(0,21,246),10.8,5,'Trim','Y')
+    # Extend the pivot into the shell without moving the steam pipe or nozzle.
+    reach=setback(WAND_X)
+    cyl(p+'/Pivot',(0,13+reach/2,246),7.4,35+reach,'SatinSilver','Y')
+    seat=group(p+'/Mount',(0,22+reach,246),tangent(WAND_X))
+    cyl(seat+'/Gasket',(0,0,0),10.8,5,'Trim','Y')
     lathe(p+'/Valve',(0,0,0),[(10.8,216),(11.65,218),(11.78,250),(11.5,251),(10.4,251.6)],'Mirror')
     lathe(p+'/Collar',(0,0,0),[(9.6,189),(10.5,192),(11.4,194),(12.6,199),
                                 (12.6,216),(12,218),(11.3,218.3)],'Trim')
@@ -311,14 +433,14 @@ def steam(root):
 
 
 def dispenser(root):
-    p=group(root+'/DualSpout')
+    p=group(root+'/DualSpout',SPOUT_OFFSET)
     panel(p+'/BlackSlider',(0,68,180),51,44,32,'Black',3)
     panel(p+'/PolishedInset',(0,51.7,180),27,38,1,'LCD',2)
     for side in (-1,1):
         out=group(p+('/Left' if side<0 else '/Right'),(side*18,54,0))
         lathe(out+'/Tube',(0,0,0),[(6,160),(7.4,161),(7.45,193),(6.8,194)],'Mirror')
         lathe(out+'/Tip',(0,0,0),[(5.75,153),(6.03,154),(6.1,161)],'Inox')
-        lathe(out+'/Opening',(0,0,0),[(.95,151.6),(1.5,152),(3.6,153.3)],'Hole')
+        lathe(out+'/Opening',(0,0,0),[(.95,SPOUT_TIP_Z),(1.5,152),(3.6,153.3)],'Hole')
     # A true annular finger pull, with an open bore through the chrome tab.
     layers=[]
     for r,z in [(12.7,160.6),(13.25,161),(13.25,164.4),(12.9,165.1),
@@ -356,26 +478,27 @@ def drip_tray(root):
             faces.extend([(j+1,j,j+stride,j+stride+1),
                           (right,right+1,right+stride+1,right+stride)])
         mesh(p+'/'+name,pts,faces,mat)
-    apron('Drawer',[(1,115,5,10),(2,116.6,3.4,10),(22,117.4,2.8,10),
-                    (23.6,117.4,2.6,8),(24,117,2.5,7)],'SatinSilver')
-    apron('Rim',[(23.85,117,1.5,0),(24.5,118.8,.3,0),(25.7,119,0,0),
-                 (26.7,118.5,.5,0),(26.85,117.5,1,0)],'SatinSilver')
+    h = TRAY_HEIGHT
+    apron('Drawer',[(1,115,5,10),(2,116.6,3.4,10),(h-5,117.4,2.8,10),
+                    (h-3.4,117.4,2.6,8),(h-3,117,2.5,7)],'SatinSilver')
+    apron('Rim',[(h-3.15,117,1.5,0),(h-2.5,118.8,.3,0),(h-1.3,119,0,0),
+                 (h-.3,118.5,.5,0),(h-.15,117.5,1,0)],'SatinSilver')
     # Part 6013210411 is a single plate extending a few mm under the door.
-    apron('Grate',[(26.7,110,2,0),(27,110,2,0)],'TraySteel')
-    # Flush dark cutout details; the flat physics support remains at 27 mm.
+    apron('Grate',[(h-.3,110,2,0),(h,110,2,0)],'TraySteel')
+    # Flush dark cutout details over the flat physics support.
     for i,x in enumerate((-97,-18,18)):
-        for k,(mat,z,extra) in enumerate([('Inox',27.07,.95),('Hole',27.17,0)]):
+        for k,(mat,z,extra) in enumerate([('Inox',h+.07,.95),('Hole',h+.17,0)]):
             box(p+f'/Drain{i}_{k}',(x,52,z),(15+extra,21+extra,.12),mat,7.4)
-    cyl(p+'/FloatWell',(0,75,27.15),4.5,.17,'Hole')
+    cyl(p+'/FloatWell',(0,75,h+.15),4.5,.17,'Hole')
     for i,side in enumerate((-1,1)):
         for j in range(4):
             length=(34,35,29,27)[j]
             x=side*(44 if j<2 else 46)
             y=(14,25,73,84)[j]
-            box(p+f'/Slot{i}_{j}',(x,y,27.08),(length,2.23,.14),'Hole',1.07,(0,0,side*(6 if j<2 else -5)))
-        box(p+f'/Narrow{i}',(0,11+11*i,27.1),(38,2.2,.14),'Hole',1.05)
+            box(p+f'/Slot{i}_{j}',(x,y,h+.08),(length,2.23,.14),'Hole',1.07,(0,0,side*(6 if j<2 else -5)))
+        box(p+f'/Narrow{i}',(0,11+11*i,h+.1),(38,2.2,.14),'Hole',1.05)
         x=side*56
-        mesh(p+'/Pointer'+str(i),[(x-5,50,27.13),(x+5,50,27.13),(x,53,27.13)],[(0,1,2)],'Trim')
+        mesh(p+'/Pointer'+str(i),[(x-5,50,h+.13),(x+5,50,h+.13),(x,53,h+.13)],[(0,1,2)],'Trim')
 
 
 def tray_contact(path, width, edge, z0, z1):
@@ -392,15 +515,18 @@ def refit_contact(path):
     elif path=='/Machine/Controls/Dial':
         g.cyl(path,(0,-22,DIAL_Z),15.6,10.5,None,'Y',hit=True)
     elif path=='/Machine/DripTray/Base':
-        tray_contact(path,117,2.6,1,24)
+        tray_contact(path,117,2.6,1,TRAY_HEIGHT-3)
     elif path=='/Machine/DripTray/Support':
-        tray_contact(path,119,0,24,27)
+        tray_contact(path,119,0,TRAY_HEIGHT-3,TRAY_HEIGHT)
     elif path=='/Machine/Case/Chassis':
-        profile = [(1,119),*FACADE,(310,90)]
-        rings(path,[[(x,y,z) for x,y in loop(-119,119,front,416,5,3)]
-                    for z,front in profile],None,(0,0,0),hit=True)
+        profile = [(1,119),*FACADE,(215,88),(300,89),(310,90)]
+        loft(path,[(z,-119,119,front,416) for z,front in profile],None,5,hit=True,
+             front_radii=(FRONT_RADIUS,FRONT_RADIUS),sides=True)
     elif path=='/Machine/Case/Shoulder':
-        box(path,(0,247.3,314),(238,316,12),None,6,hit=True)
+        crown(path,hit=True)
+    elif path=='/Machine/SteamWand/Arm':
+        reach=setback(WAND_X)
+        box(path,(0,14+reach/2,246),(24,38+reach,24),None,7,hit=True)
     elif path=='/Machine/Case/HopperBase':
         cap(path,(0,316),(213,178),(319,344.4),10,None,flat_base=True,hit=True)
     elif path=='/Machine/Case/BeanLid':
@@ -411,7 +537,7 @@ def refit_contact(path):
 
 
 def copy_colliders(source, target):
-    """Refit the panel, tray, chassis and hopper. Preserve the other contacts."""
+    """Refit the panel, tray, chassis, wand mount and hopper."""
     original = Usd.Stage.Open(str(source))
     for obj in original.Traverse():
         if not obj.HasAPI(UsdPhysics.CollisionAPI):
@@ -420,6 +546,9 @@ def copy_colliders(source, target):
         if not target.GetPrimAtPath(parent.GetPath()):
             if str(parent.GetPath())=='/Machine/Controls':
                 group('/Machine/Controls',CONSOLE_ANCHOR,CONSOLE_ROT)
+            elif str(parent.GetPath())=='/Machine/Dispenser':
+                # Move the four existing contact shapes together with DualSpout.
+                group('/Machine/Dispenser',SPOUT_OFFSET)
             else:
                 local = UsdGeom.Xformable(parent).GetLocalTransformation()
                 UsdGeom.Xform.Define(target,parent.GetPath()).AddTransformOp().Set(local)
@@ -479,7 +608,7 @@ def build():
     g.palette.update(MAT)
     root=g.new('coffee_ecam23420.usdc','/Machine')
     g.stage.GetDefaultPrim().SetDocumentation(
-        'ECAM23.420.SB. Independently modelled static exterior with a bowed tray lip and curved bean hopper.')
+        'ECAM23.420.SB. Convex side walls, shallow curved fascia, bowed tray lip and crowned hopper.')
     copy_colliders(g.ROOT/'coffee_machine.usdc',g.stage)
     casework(root)
     controls(root)

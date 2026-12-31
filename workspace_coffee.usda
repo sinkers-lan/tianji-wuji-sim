@@ -8,6 +8,17 @@
 )
 over "Workspace"
 {
+    over "Environment"
+    {
+        over "HeadRGB"
+        {
+            # Base camera orientation * local X rotation (+0.46 deg), fixed optical center.
+            quatd xformOp:orient = (0.8853662188217963, 0.464893967108859, 0.00023084775662720922, -0.0004523541705756418)
+            # 54% of the base camera response, fitted to the coffee recordings.
+            float exposure:responsivity = 0.5954423
+        }
+    }
+
     def Xform "CoffeeStation"
     {
         double3 xformOp:translate = (0, 0, 0.75)

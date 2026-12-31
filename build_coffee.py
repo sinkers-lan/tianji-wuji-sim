@@ -7,6 +7,9 @@ from pathlib import Path
 from pxr import Gf, Usd, UsdGeom as G, UsdPhysics as P, UsdShade as Sh, Sdf
 
 ROOT = Path(__file__).resolve().parent
+# Height above the table of the detailed ECAM tray and its cup support.
+# Estimated by comparing the same cup on the tray and on the table.
+TRAY_HEIGHT = 37.
 PI = math.pi
 cos, sin = math.cos, math.sin
 # sRGB, roughness, metallic
@@ -237,7 +240,7 @@ def rigid(path, grams):
 def build_props():
     root=new('coffee_props.usdc','/Props')
     # Rightward and away from robot are +X and +Y. Origin on table.
-    cup=group(root+'/Cup',(-116,610,27.6))
+    cup=group(root+'/Cup',(-116,610,TRAY_HEIGHT+.6))
     rigid(cup,9)
     lathe(cup+'/Kraft',(0,0,0),[(28,0),(29,1),(39,94),(39,96),(37.6,96),(27.4,2),(27,1)],'kraft',True)
     lathe(cup+'/Liner',(0,0,0),[(27.3,2),(37.55,95),(37.35,95),(27,2)],'white',True)
