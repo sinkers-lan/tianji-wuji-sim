@@ -63,7 +63,9 @@ def measure(scene, source, output):
         vertices = data["paper_substeps"]
         times = data["substep_time"]
         hz = int(data["physics_hz"])
-    if (hz < 30 or hz % 30 or not len(times) or vertices.shape != (len(times), 865, 3)
+    if (hz < 30 or hz % 30 or not len(times) or vertices.ndim != 3
+            or vertices.shape[0] != len(times) or vertices.shape[1] not in (865, 1009)
+            or vertices.shape[2] != 3
             or not np.isfinite(vertices).all()):
         raise ValueError("Expected full physics-step vertex history for the 36-column cup")
     rest = float(vertices[0, :, 2].min()) * 1000
@@ -75,14 +77,18 @@ def measure(scene, source, output):
         for i, sample in enumerate(vertices):
             xyz = sample.astype(float) * 1000
             bottom = xyz[:, 2].min()
-            ring = xyz[1:].reshape(24, 36, 3)[21]
+            # The nested cup appends four seam rings. Its inner floor (vertex 0)
+            # sits 7.86 mm above the support edge, so measure the foot at ring 4.
+            rings = xyz[1:865].reshape(24, 36, 3)
+            foot = rings[4].mean(axis=0) if len(xyz) == 1009 else xyz[0]
+            ring = rings[21]
             diameters = np.linalg.norm(ring[:18] - ring[18:], axis=1)
             # Negative inside the panel. Outside, this is a face-plane
             # clearance estimate and can underestimate edge distances.
             front = (xyz @ normals.T - offsets).max(axis=1).min()
             nozzle = min(nozzle_bound(xyz, tip) for tip in tips)
             writer.writerow([times[i], i // (hz // 30), bottom - tray, bottom - rest,
-                             *xyz[0], diameters.min(), diameters.max(), front, nozzle])
+                             *foot, diameters.min(), diameters.max(), front, nozzle])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,84 @@
+#usda 1.0
+
+over "Workspace"
+{
+    over "CoffeeStation"
+    {
+        over "Props"
+        {
+            over "CupRack"
+            {
+                over "Dispenser" (
+                    references = @cup_stack.usdc@</Dispenser>
+                )
+                {
+                    over "Tab0" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand23>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand00>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand01>,
+                        ]
+                    }
+
+                    over "Tab1" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand03>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand04>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand05>,
+                        ]
+                    }
+
+                    over "Tab2" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand07>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand08>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand09>,
+                        ]
+                    }
+
+                    over "Tab3" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand11>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand12>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand13>,
+                        ]
+                    }
+
+                    over "Tab4" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand15>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand16>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand17>,
+                        ]
+                    }
+
+                    over "Tab5" (
+                        prepend apiSchemas = ["PhysicsFilteredPairsAPI"]
+                    )
+                    {
+                        rel physics:filteredPairs = [
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand19>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand20>,
+                            </Workspace/CoffeeStation/Props/CupRack/HitBand21>,
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

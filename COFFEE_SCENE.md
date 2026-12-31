@@ -2,14 +2,26 @@
 
 在 Isaac Sim 中打开 `workspace_coffee.usda` 或柔性纸杯入口 `workspace_coffee_paper_contact.usda`，点 **Play** 即可启用双臂普通关节阻抗。新机器需先按[控制说明](README.md#控制与来源)安装天机离线模块。请仅在信任场景时允许 ScriptNode 执行。播放只运行物理和控制，不会自动启动推理、轨迹回放或连接实机。
 
-![出液口处于高位的咖啡机](coffee_preview/Detail.png)
+![四只嵌套纸杯和托盘上的同款刚性杯](coffee_preview/NestedCups.png)
+
+两个面板入口都使用 `Wuji22_coffee_photo.zip` 12 月 31 日 12:47 版的工作台布局。杯架上有四只独立嵌套的杯子，托盘上另放一只同款杯，黑色杯盖单独放在桌上。可查看[工作台全景](coffee_preview/Station1231.png)、[头部相机画面](coffee_preview/Head1231.png)和[杯盖近景](coffee_preview/CupLid.png)。
+
+若要还原原始建模包中托盘空置的状态，可在 Isaac Sim 中直接打开以下场景。
+
+| 文件 | 初始状态 |
+| --- | --- |
+| [workspace_coffee_photo.usda](workspace_coffee_photo.usda) | 四只刚性杯嵌套，制冰机合盖 |
+| [workspace_coffee_photo_flex.usda](workspace_coffee_photo_flex.usda) | 四只柔性杯嵌套，制冰机合盖 |
+| [workspace_coffee_photo_capped.usda](workspace_coffee_photo_capped.usda) | 三只刚性杯嵌套，第四只放在桌面，黑盖靠重力落到杯口 |
+| [workspace_coffee_photo_open.usda](workspace_coffee_photo_open.usda) | 开盖 106°，空冰篮 |
+| [workspace_coffee_photo_ice.usda](workspace_coffee_photo_ice.usda) | 开盖 106°，冰块仅作展示，不参与碰撞 |
 
 ## 数据和坐标
 
 - 参考录制为 `20261218_cup/lzy/layer0_20261218_114005_489092`。取头部彩色图和前 12 帧深度的逐像素中位数，用录制内参反投影，再按安装外参定位。根据可见表面手工拟合简化几何。金属托盘反光、机背遮挡，不能从这些数据恢复所有细节。
 - 保留原桌面 Z = 750 mm。点云中部分桌面样本低约 17–22 mm，物件底部按仿真桌面落地。未调整机器人标定。
 - `coffee_start.usda` 仅覆盖本场景的初始姿态。使用左右臂和左右手各自首条 joint_states 的 54 个角度，手指从弧度转为度。根据关节坐标系计算各连杆初始变换，同时写入关节状态和驱动目标。
-- 咖啡机沿用原场景坐标原点 (−125, 562, 750) mm。接水盘前沿中点投影为 (−125, 548, 750) mm。Y 轴正向从机器人指向机器后部。纸杯中心线 XY 为 (−116, 610) mm，较点云初估向机器人挪了 8 mm，避开简化机身。杯盖中心 XY 为 (98, 537) mm。
+- 咖啡机沿用原场景坐标原点 (−125, 562, 750) mm。接水盘前沿中点投影为 (−125, 548, 750) mm。Y 轴正向从机器人指向机器后部。纸杯中心线 XY 为 (−116, 610) mm，较点云初估向机器人挪了 8 mm，避开简化机身。新版杯盖中心 XY 为 (93, 596) mm，冰铲原点 XY 为 (236, 516) mm。
 
 ## 资产和精度
 
@@ -17,9 +29,12 @@
 
 - `coffee_ecam23420.usdc` 是两个场景入口共用的自包含模型。托盘上表面距桌面 37 mm。参照录制时的最高档和[同型号规格表](https://walzer.de/produkt/delonghi-ecam23-420-sb-kaffeevollautomat-4-ECAM23.420.SB.html)，双出液口最低点到托盘的净高取 142 mm，尚未在现场直接量测。模型固定在该档位。可在 `build_ecam23420.py` 中调整 `SPOUT_CLEARANCE` 后重新生成。两个喷嘴、滑座、拉环和四个对应碰撞体一起升降。格栅开口、按键、旋钮和蒸汽棒为静态细节，未模拟液体。
 - `coffee_machine.usdc` 保留初版简模，供重建时读取接触几何。新版生成后可独立引用，不依赖初版文件。
-- `coffee_props.usdc` 包含静态杯架和制冰机、可移动空纸杯和杯盖。杯壁和盖沿使用分段凸碰撞体。纸杯 9 g、盖 4 g 均为估计值。未模拟纸杯变形、杯盖卡合或从杯架逐个取杯。
+- `coffee_props.usdc` 包含悬挂式杯架、制冰机、冰铲、杯盖及托盘上的刚性纸杯。制冰机透明盖通过铰链开合，范围为 0–106°。冰铲、杯盖和刚性纸杯均可移动，建模质量分别为 34 g、4 g 和 9 g。黑盖外径 83.6 mm，盖底空心，由环形支承面承托。未模拟卡扣变形或密封。
+- `rack_mount.usda` 将可取出的嵌套杯装入杯架，六枚弹簧挡片支撑最外层卷边。刚性杯高 97.5 mm，杯口外径 81.2 mm，初始杯间高差 8.45 mm。`cup_stack.usdc` 和托盘上的 `Props/Cup` 使用同一刚性杯生成函数，每只杯有 24 段杯壁、24 段卷边和一个内凹杯底碰撞体。
+- 柔性入口使用 `cup_stack_flex.usdc` 和 `coffee_served_flex.usdc`。每只薄壳杯有 1,009 个节点和 1,692 个三角形。原包的折边与卷边已附着到加强环，沿四处折线拆分求解网格，内侧节点径向内收 0.01 mm 以避免重合。折线两侧仍附着到同一个活动加强环，杯底不会固定到托盘。原有 865 个节点的编号保留，新增节点排在末尾。双臂和手的控制参数未变。
+- `coffee_ice.usdc` 仅供开盖展示冰块的场景引用。
 
-使用带 OpenUSD 的 Python 运行 `python build_ecam23420.py` 可单独更新咖啡机。调整 `build_coffee.py` 中的 `TRAY_HEIGHT` 后须执行 `python build_coffee.py` 重新生成三份资产，使杯底初始位置同步变化。两条命令均保留相机和机器人起始姿态。
+使用安装了 OpenUSD、NumPy 和 SciPy 的 Python 运行 `python build_ecam23420.py` 可单独更新咖啡机。执行 `python build_coffee.py` 可重新生成全部七份资产。工作台配件及展示冰块由 `build_coffee_station.py` 生成，嵌套杯和托盘杯由 `build_coffee_cups.py` 统一定义。单独更新杯子和杯盖可运行 `python build_coffee_station.py`。这些命令保留相机和机器人起始姿态。
 
 ## 接水托盘和豆仓盖
 
@@ -82,10 +97,10 @@
 
 ### 杯口弯曲与咖啡机接触实验
 
-打开 `workspace_coffee_paper_contact.usda` 使用 37 mm 托盘、高位出液口、分段卷边和分块机身。该入口保留原先的刚性杯和整圈加固杯作为独立对照，不修改它们的默认配置。
+当前 `workspace_coffee_paper_contact.usda` 使用 37 mm 托盘、高位出液口、嵌套式薄壳杯、整圈加固卷边和分块机身。下方分段卷边实验是早期版本的结果。
 
 - `workspace_coffee_flex_rim.usda` 继承整圈加固杯，停用原卷边刚体及其顶点约束。144 个顶点分给六段独立运动的弧，每段约 0.125 g。弧之间由连续的薄壳网格连接，手指施力时杯口可以压扁。分段数和材料参数仍需实测校准。
-- `workspace_coffee_paper_contact.usda` 在此基础上将原机壳碰撞体换成左、右、上、下、正面五个凸包，沿用原边界采样点，在分界处补上后侧封口。机身外观不变。每块显式应用 `PhysxCollisionAPI`，接触偏移 0.5 mm，静止偏移 0。杯壁和杯口共同参与碰撞，杯底由托盘支撑，左右喷嘴各有碰撞体。
+- `workspace_coffee_paper_contact.usda` 将原机壳碰撞体换成左、右、上、下、正面五个凸包，沿用原边界采样点，在分界处补上后侧封口。机身外观不变。每块显式应用 `PhysxCollisionAPI`，接触偏移 0.5 mm，静止偏移 0。杯壁和杯口共同参与碰撞，杯底由托盘支撑，左右喷嘴各有碰撞体。
 
 ```bash
 mkdir -p coffee_private

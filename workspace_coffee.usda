@@ -3,8 +3,8 @@
     defaultPrim = "Workspace"
     metersPerUnit = 1
     upAxis = "Z"
-    subLayers = [@coffee_start.usda@, @workspace_pi05_cameras.usda@]
-    doc = "Wuji 2.2 coffee station. Approximate RGB-D reconstruction from the 20261218 cup recording."
+    subLayers = [@rack_mount.usda@, @coffee_start.usda@, @workspace_pi05_cameras.usda@]
+    doc = "Wuji 2.2 coffee station with four nested cups, a matching cup on the tray and a loose lid."
 )
 over "Workspace"
 {

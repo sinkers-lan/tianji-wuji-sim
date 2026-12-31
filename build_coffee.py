@@ -220,66 +220,10 @@ def build_machine():
     cyl(tray+'/Level',(-93,48,27.65),3,.5,'red')
     stage.GetRootLayer().Save()
 
-def shell(path, r0, r1, z0, z1, thickness, n=16):
-    """Convex sectors leave the cup or lid interior free for contact."""
-    for i in range(n):
-        layers=[]
-        for r,z in [(r0,z0),(r1,z1)]:
-            layers.append([(a*cos(t),a*sin(t),z) for a,t in [
-                (r,2*PI*i/n),(r,2*PI*(i+1)/n),
-                (r-thickness,2*PI*(i+1)/n),(r-thickness,2*PI*i/n)]])
-        rings(path+f'/Wall{i}',layers,None,(0,0,0),hit=True)
-
-
-def rigid(path, grams):
-    p=stage.GetPrimAtPath(path)
-    P.RigidBodyAPI.Apply(p)
-    P.MassAPI.Apply(p).CreateMassAttr(grams*.001)
-
 
 def build_props():
-    root=new('coffee_props.usdc','/Props')
-    # Rightward and away from robot are +X and +Y. Origin on table.
-    cup=group(root+'/Cup',(-116,610,TRAY_HEIGHT+.6))
-    rigid(cup,9)
-    lathe(cup+'/Kraft',(0,0,0),[(28,0),(29,1),(39,94),(39,96),(37.6,96),(27.4,2),(27,1)],'kraft',True)
-    lathe(cup+'/Liner',(0,0,0),[(27.3,2),(37.55,95),(37.35,95),(27,2)],'white',True)
-    lathe(cup+'/Lip',(0,0,0),[(38,93),(40,94),(40.3,96),(39.2,97.5),(37.4,97.5),(36.8,96),(37.4,93)],'white',True)
-    cyl(cup+'/Foot',(0,0,1.5),28.5,3,'cream',hit=True)
-    shell(cup,29,40,1,97.5,2)
-    lid=group(root+'/Lid',(98,537,.6))
-    rigid(lid,4)
-    lathe(lid+'/Skirt',(0,0,0),[(44,0),(44,2),(42.7,3),(42.4,8),(40.8,10),(40.6,8),(41.3,1),(42,0)],'coal',True)
-    lathe(lid+'/Cap',(0,0,0),[(41,8),(41,10),(39,11),(38,15),(35,16),(34,13),(31,11)],'coal')
-    cyl(lid+'/TopContact',(0,0,11),40.7,4,None,hit=True)
-    shell(lid,44,42.5,0,10,1.6)
-    box(lid+'/Sip',(0,-34,16),(12,3,.5),'glass',1)
-    rack=group(root+'/CupRack',(-329,714,0))
-    cyl(rack+'/Foot',(0,0,4),65,8,'shell',hit=True)
-    cyl(rack+'/Base',(0,0,98),57,182,'shell',hit=True)
-    cyl(rack+'/Shoulder',(0,0,194),64,13,'shell',hit=True)
-    cyl(rack+'/Stack',(0,0,264),39.8,130,'cream')
-    for i in range(19):
-        cyl(rack+f'/Lip{i}',(0,0,208+i*6.5),42,3,'white')
-    for i in range(4):
-        t=i*PI/2
-        cyl(rack+f'/Rail{i}',(47*cos(t),47*sin(t),307),2,219,'shell')
-    cyl(rack+'/Cover',(0,0,420),54,11,'shell')
-    cyl(rack+'/Collision',(0,0,313),53,225,None,hit=True)
-    ice=group(root+'/IceMaker',(281,544,0))
-    box(ice+'/Body',(0,153,129),(231,306,258),'shell',28,hit=True)
-    box(ice+'/Rim',(0,151,260),(235,307,9),'white',26,hit=True)
-    box(ice+'/Lid',(0,98,269),(217,181,12),'smoke',24,hit=True)
-    box(ice+'/Window',(0,96,274),(187,146,5),'satin',18)
-    for i in range(12):
-        box(ice+f'/Bar{i}',(-77+i*14,101,277),(4,107,2),'line',1)
-    box(ice+'/Back',(0,240,284),(232,130,52),'shell',19,hit=True)
-    box(ice+'/Keys',(0,232,311),(151,43,4),'glass',20)
-    for i in range(4):
-        cyl(ice+f'/Icon{i}',(-48+i*32,232,313.2),4,.5,'satin')
-    for i in range(13):
-        box(ice+f'/Vent{i}',(-116,97+i*10,120),(1,4,71),'satin')
-    stage.GetRootLayer().Save()
+    from build_coffee_station import build
+    build()
 
 
 if __name__ == '__main__':

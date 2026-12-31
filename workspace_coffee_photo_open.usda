@@ -1,0 +1,25 @@
+#usda 1.0
+(
+    defaultPrim = "Workspace"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [@workspace_coffee_photo.usda@]
+    doc = "Same free hinge, initialized at the recorded open pose."
+)
+over "Workspace"
+{
+    over "CoffeeStation"
+    {
+        over "Props"
+        {
+            over "IceMaker"
+            {
+                over "Lid"
+                {
+                    float xformOp:rotateX = -106
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+                }
+            }
+        }
+    }
+}

@@ -3,7 +3,8 @@
     defaultPrim = "Workspace"
     metersPerUnit = 1
     subLayers = [
-        @workspace_coffee_flex_rim.usda@
+        @coffee_served_flex.usdc@,
+        @workspace_coffee_paper.usda@
     ]
     upAxis = "Z"
 )
@@ -12,6 +13,16 @@ over "Workspace"
 {
     over "CoffeeStation"
     {
+        over "Props"
+        {
+            over "CupRack"
+            {
+                over "Dispenser" (
+                    references = @cup_stack_flex.usdc@</Dispenser>
+                ) {}
+            }
+        }
+
         over "Machine"
         {
             over "Case"

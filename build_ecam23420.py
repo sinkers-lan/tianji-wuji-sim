@@ -2,7 +2,7 @@
 
 Millimetres in the construction functions. Keep the recorded machine datum
 on the table. The revised tray lip extends 14 mm towards the operator. No proprietary mesh, decals or image maps.
-Requires OpenUSD and build_coffee.py from this directory.
+Photo revision. Requires OpenUSD, SciPy and build_coffee.py.
 """
 from math import atan, cos, degrees, sin, pi, radians, sqrt
 from pxr import Gf, Usd, UsdGeom, UsdPhysics
@@ -14,7 +14,8 @@ MAT = {
     'Frame': ('d4d5d6', .25, .52), 'Mirror': ('e1e2e4', .125, .91),
     'Inox': ('c4c6c8', .19, .83), 'TraySteel': ('bebec1', .18, .84),
     'Trim': ('28292c', .35, .10), 'Edge': ('3b3c40', .27, .26),
-    'Graphite': ('202023', .42, .05), 'Black': ('161619', .29, .08),
+    'Graphite': ('454549', .34, .14), 'Black': ('202125', .29, .08),
+    'SideSilver': ('d0cfcb', .40, .20), 'Louver': ('818181', .55, .1),
     'LCD': ('101317', .24, .07), 'Display': ('161c23', .31, .14),
     'Hole': ('090a0b', .63, 0), 'Ivory': ('efefec', .34, .04),
     'Tank': ('545459', .24, .39), 'Letters': ('545456', .32, .15),
@@ -343,7 +344,7 @@ def hopper(p):
 
 def casework(root):
     p=group(root+'/Enclosure')
-    case_box(p+'/Shell',(0,263,164),(237.2,284,296),'Graphite',8)
+    case_box(p+'/Shell',(0,263,164),(237.2,284,296),'SideSilver',8)
     case_box(p+'/Toe',(0,271,15),(236,262,26),'Trim',5)
     case_box(p+'/RearService',(0,404,115),(234,24,214),'Trim',8)
     box(p+'/RearFeet',(0,370,5),(207,78,10),'Black',4)
@@ -379,8 +380,8 @@ def casework(root):
         name='R' if side>0 else 'L'
         for i in range(23):
             y=161+i*10.22
-            side_detail(p+f'/Grille{name}{i}',(side*118.71,y,270),(40,4.7,.26),'Edge',2.3)
-            side_detail(p+f'/Slit{name}{i}',(side*118.87,y,270),(38.6,3.55,.25),'Hole',1.72)
+            side_detail(p+f'/Grille{name}{i}',(side*118.71,y,270),(43,4.1,.26),'Frame',2)
+            side_detail(p+f'/Slit{name}{i}',(side*118.87,y,270),(42,3.0,.25),'Louver',1.45)
         case_box(p+'/BaseTrim'+name,(side*118,163,14),(1.65,67,25),'Graphite',.55)
     case_box(p+'/ApronExtension',(0,130,TRAY_HEIGHT/2),(237,25,TRAY_HEIGHT-2),'SatinSilver',2)
     # Rigid badge tangent to the shell. Seat its edges slightly into the face.
@@ -481,24 +482,54 @@ def drip_tray(root):
     h = TRAY_HEIGHT
     apron('Drawer',[(1,115,5,10),(2,116.6,3.4,10),(h-5,117.4,2.8,10),
                     (h-3.4,117.4,2.6,8),(h-3,117,2.5,7)],'SatinSilver')
-    apron('Rim',[(h-3.15,117,1.5,0),(h-2.5,118.8,.3,0),(h-1.3,119,0,0),
-                 (h-.3,118.5,.5,0),(h-.15,117.5,1,0)],'SatinSilver')
+    apron('Rim',[(h-3.15,117,1.5,0),(h-2.5,118.8,.3,0),(h-2.1,119,0,0),
+                 (h-1.8,118.5,.5,0),(h-1.7,117.5,1,0)],'SatinSilver')
     # Part 6013210411 is a single plate extending a few mm under the door.
-    apron('Grate',[(h-.3,110,2,0),(h,110,2,0)],'TraySteel')
-    # Flush dark cutout details over the flat physics support.
-    for i,x in enumerate((-97,-18,18)):
-        for k,(mat,z,extra) in enumerate([('Inox',h+.07,.95),('Hole',h+.17,0)]):
-            box(p+f'/Drain{i}_{k}',(x,52,z),(15+extra,21+extra,.12),mat,7.4)
-    cyl(p+'/FloatWell',(0,75,h+.15),4.5,.17,'Hole')
+    apron('Basin',[(h-1.71,110,2,0),(h-1.45,110,2,0)],'Hole')
+    outer=[(x,-12+TRAY_BOW*(x/119)**2) for x in range(-110,111,2)]+[(110,120),(-110,120)]
+    holes=[loop(x-9,x+9,40,63,8.2) for x in (-97,-18,18)]
+    holes.append(loop(-4.5,4.5,71,80,4.49))
     for i,side in enumerate((-1,1)):
         for j in range(4):
             length=(34,35,29,27)[j]
             x=side*(44 if j<2 else 46)
             y=(14,25,73,84)[j]
-            box(p+f'/Slot{i}_{j}',(x,y,h+.08),(length,2.23,.14),'Hole',1.07,(0,0,side*(6 if j<2 else -5)))
-        box(p+f'/Narrow{i}',(0,11+11*i,h+.1),(38,2.2,.14),'Hole',1.05)
+            t=radians(side*(6 if j<2 else -5))
+            holes.append([(x+u*cos(t)-v*sin(t),y+u*sin(t)+v*cos(t))
+                          for u,v in loop(-length/2,length/2,-1.45,1.45,1.3)])
+        holes.append(loop(-17,17,9+10*i,12+10*i,1.4))
         x=side*56
-        mesh(p+'/Pointer'+str(i),[(x-5,50,h+.13),(x+5,50,h+.13),(x,53,h+.13)],[(0,1,2)],'Trim')
+        holes.append([(x-7,48),(x+7,48),(x,53)])
+    perforated(p+'/Grate',outer,holes,h-1.4,h,'TraySteel')
+
+
+def perforated(path,outer,holes,bottom,top,mat):
+    """Extrude a planar plate with disjoint convex holes. Verify all edge loops."""
+    import numpy as np
+    from scipy.spatial import Delaunay
+    loops=[outer,*holes]
+    xy=np.array([v for polygon in loops for v in polygon])
+    group_id=np.repeat(np.arange(len(loops)),[len(k) for k in loops])
+    n=len(xy)
+    faces=[]
+    boundary=set()
+    for tri in Delaunay(xy).simplices:
+        i,j,k=map(int,tri)
+        if group_id[i] and group_id[i]==group_id[j]==group_id[k]:
+            continue
+        faces.extend([(i+n,j+n,k+n),(k,j,i)])
+        for a,b in [(i,j),(j,k),(k,i)]:
+            boundary.symmetric_difference_update([tuple(sorted((a,b)))])
+    idx=0
+    for j,polygon in enumerate(loops):
+        for k in range(len(polygon)):
+            a,b=idx+k,idx+(k+1)%len(polygon)
+            boundary.remove(tuple(sorted((a,b))))
+            if j:a,b=b,a
+            faces.append((a,b,b+n,a+n))
+        idx+=len(polygon)
+    assert not boundary
+    mesh(path,[(x,y,z) for z in (bottom,top) for x,y in xy],faces,mat)
 
 
 def tray_contact(path, width, edge, z0, z1):

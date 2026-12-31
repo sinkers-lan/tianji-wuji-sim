@@ -1,0 +1,23 @@
+#usda 1.0
+(
+    defaultPrim = "Workspace"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [@workspace_coffee_photo_open.usda@]
+    doc = "Open station with a visual-only ice pile. Use the empty basket scene for contact tests."
+)
+over "Workspace"
+{
+    over "CoffeeStation"
+    {
+        over "Props"
+        {
+            over "IceMaker"
+            {
+                def Xform "IceDisplay" (
+                    references = @coffee_ice.usdc@</IceDisplay>
+                ) {}
+            }
+        }
+    }
+}

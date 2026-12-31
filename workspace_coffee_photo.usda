@@ -1,0 +1,18 @@
+#usda 1.0
+(
+    defaultPrim = "Workspace"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [@workspace_coffee.usda@]
+    doc = "Dec 31 worktop as photographed, without a served cup on the drip tray."
+)
+over "Workspace"
+{
+    over "CoffeeStation"
+    {
+        over "Props"
+        {
+            over "Cup" (active = false) {}
+        }
+    }
+}
